@@ -68,18 +68,79 @@ class RelativePositionWrapper(gym.ObservationWrapper):
 
         original_space = self.observation_space
         new_spaces = original_space.spaces.copy()
-        new_spaces['relative_pos'] = spaces.Box(
-            low=-np.inf, high=np.inf, shape=(3,), dtype=np.float32
-        )
+        new_spaces['eef_to_can'] = spaces.Box(low=-np.inf, high=np.inf, shape=(3,), dtype=np.float32)
+        new_spaces['eef_to_can_scalar_distance'] = spaces.Box(low=-np.inf, high=np.inf, shape=(1,), dtype=np.float32)
+        # 2. Bin Goals (Gated)
+        new_spaces["can_to_bin"] = spaces.Box(low=-np.inf, high=np.inf, shape=(3,), dtype=np.float32)
+        new_spaces["can_to_bin_scalar_distance"] = spaces.Box(low=-np.inf, high=np.inf, shape=(1,), dtype=np.float32)
+        self.cached_bin_pos = None
 
         self.observation_space = spaces.Dict(new_spaces)
+
+    def _get_bin_pos(self):
+        if self.cached_bin_pos is not None:
+            return self.cached_bin_pos
+
+        # 1. Unwrap to the bottom
+        root_env = self.env
+        while hasattr(root_env, 'env'):
+            root_env = root_env.env
+
+        # 2. Strategy A: Check high-level attributes (Standard Robosuite)
+        if hasattr(root_env, 'target_bin_placements') and hasattr(root_env, 'object_to_id'):
+            try:
+                can_id = root_env.object_to_id.get('can')  # usually ID 3
+                if can_id is not None:
+                    # Robosuite stores placements as an array or dict
+                    pos = root_env.target_bin_placements[can_id]
+                    # Ensure it's not the default [0,0,0] if initialized empty
+                    if np.linalg.norm(pos) < 0.1:
+                        print(f"WARNING: Bin location seems odd: bin_pos = {pos}")
+                    self.cached_bin_pos = pos
+                    print(f"INFO: Bin location found in root_env: {pos}")
+                    return pos
+            except Exception as e:
+                # Fallthrough to Strategy B
+                pass
+
+        # 3. Strategy B: Physics Inspection (Ground Truth)
+        # We ask the MuJoCo simulation directly: "Where is the body named 'bin3'?"
+        # 'bin3' is the hardcoded name for the Can's target bin in Robosuite PickPlace.
+        if hasattr(root_env, 'sim'):
+            try:
+                # Find body ID for "bin3"
+                bin_body_id = root_env.sim.model.body_name2id("bin3")
+                pos = root_env.sim.data.body_xpos[bin_body_id]
+                self.cached_bin_pos = np.array(pos)
+                print(f"INFO: Bin location found in root_env: {pos}")
+                return self.cached_bin_pos
+            except Exception as e:
+                pass
+
+        # 4. Fallback (Approximation based on Robosuite Defaults)
+        # Only reached if everything else fails.
+        default_can_bin = np.array([0.15, 0.23, 0.8], dtype=np.float32)
+
+        # DEBUG: Print what we actually found so we can fix the code if needed
+        print(f"DEBUG: Root env type: {type(root_env)}")
+        print(f"DEBUG: Root env attributes: {dir(root_env)}")
+
+        print(f"WARNING: Could not find dynamic bin pos. Using default: {default_can_bin}")
+        self.cached_bin_pos = default_can_bin
+        return default_can_bin
 
     def observation(self, obs):
         eef_pos = obs.get('robot0_eef_pos')
         can_pos = obs.get('Can_pos')
+        bin_pos = self._get_bin_pos().astype(np.float32)
 
-        rel_pos = can_pos - eef_pos
-        obs['relative_pos'] = rel_pos.astype(np.float32)
+        eef_to_can = (can_pos - eef_pos).astype(np.float32)
+        obs['eef_to_can'] = eef_to_can
+        obs['eef_to_can_scalar_distance'] = np.array([np.linalg.norm(eef_to_can)], dtype=np.float32)  # Should help the critic
+
+        can_to_bin = (bin_pos - can_pos).astype(np.float32)
+        obs['can_to_bin'] = can_to_bin  # Should help the actor finding the bin (currently only lifting not placing)
+        obs['can_to_bin_scalar_distance'] = np.array([np.linalg.norm(can_to_bin)], dtype=np.float32)  # Should help the critic
 
         return obs
 

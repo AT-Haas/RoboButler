@@ -7,7 +7,7 @@ import gymnasium as gym
 import robosuite as suite
 from robosuite import load_composite_controller_config
 from stable_baselines3.common.vec_env import DummyVecEnv
-from stable_baselines3 import SAC
+from stable_baselines3 import SAC, PPO
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
 from gymnasium.wrappers import TimeLimit
@@ -77,6 +77,8 @@ def make_panda_env(rank: int, log_dir: str, use_single_object: bool = True):
             ]
         )
 
+        env = QuietResetWrapper(env)
+
         # 2. Feature Engineering
         env = RelativePositionWrapper(env)
 
@@ -86,7 +88,6 @@ def make_panda_env(rank: int, log_dir: str, use_single_object: bool = True):
         # 4. Time limit
         env = TimeLimit(env, max_episode_steps=max_episode_length)
 
-        env = QuietResetWrapper(env)
         env = Monitor(env, filename=f"{log_dir}/env_{rank}")
 
         return env
@@ -102,7 +103,7 @@ def main():
     os.makedirs(log_dir, exist_ok=True)
 
     # Training configuration
-    num_envs = 2
+    num_envs = 3
     env_fns = [
         make_panda_env(i, log_dir, use_single_object=True)
         for i in range(num_envs)
@@ -116,9 +117,10 @@ def main():
         vec_env,
         verbose=1,
         learning_rate=3e-4,
-        buffer_size=1_000_000,
-        batch_size=256,
+        buffer_size=2_000_000,
+        batch_size=512,
         ent_coef='auto',  # Auto-tune exploration
+        target_entropy=-2.5,  # Force it to wander until it finds the bin
         gamma=0.99,
         tau=0.005,
         train_freq=1,
@@ -126,6 +128,18 @@ def main():
         learning_starts=10_000,
         tensorboard_log="out/sac_panda_tensorboard/"
     )
+
+    """model = PPO(
+        "MultiInputPolicy",
+        vec_env,
+        verbose=1,
+        n_steps=2048,  # Collect lots of data
+        batch_size=64,  # Small batch is fine for PPO
+        n_epochs=10,  # Train on that data
+        ent_coef=0.0,  # PPO handles entropy differently
+        learning_rate=3e-4,
+        tensorboard_log="out/ppo_panda_tensorboard/"
+    )"""
 
     print(f"Starting SAC training with {num_envs} environments")
     print(f"Observation Space: {vec_env.observation_space}")

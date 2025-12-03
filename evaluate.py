@@ -2,6 +2,8 @@ import os
 from stable_baselines3 import SAC
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
+from train import QuietResetWrapper
+
 os.environ["MUJOCO_GL"] = "glfw"
 
 import robosuite as suite
@@ -54,6 +56,8 @@ def make_eval_env(single_object_mode=True):
             'Can_pos',
         ]
     )
+
+    env = QuietResetWrapper(env)
 
     # 2. Feature Engineering
     env = RelativePositionWrapper(env)
