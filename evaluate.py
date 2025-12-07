@@ -1,5 +1,5 @@
 import os
-from stable_baselines3 import SAC
+from stable_baselines3 import SAC, PPO
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from train import QuietResetWrapper
@@ -16,7 +16,7 @@ from gymnasium_wrapper import (
     ActionTo4DoFWrapper
 )
 
-max_episode_length = 200
+MAX_EPISODE_LENGTH = 200
 
 
 def make_eval_env(single_object_mode=True):
@@ -38,7 +38,7 @@ def make_eval_env(single_object_mode=True):
         has_offscreen_renderer=False,
         use_camera_obs=False,
         control_freq=20,
-        horizon=max_episode_length + 1,
+        horizon=MAX_EPISODE_LENGTH + 1,
         ignore_done=False,  # Allow success state
         reward_shaping=True,
         controller_configs=controller_config,
@@ -51,7 +51,6 @@ def make_eval_env(single_object_mode=True):
         env_raw,
         keys=[
             'robot0_eef_pos',
-            'robot0_eef_vel',
             'robot0_gripper_qpos',
             'Can_pos',
         ]
@@ -66,17 +65,19 @@ def make_eval_env(single_object_mode=True):
     env = ActionTo4DoFWrapper(env)
 
     # 4. Time limit
-    env = TimeLimit(env, max_episode_steps=max_episode_length)
+    env = TimeLimit(env, max_episode_steps=MAX_EPISODE_LENGTH)
 
     return env
 
 
 def main():
-    print("=== SAC Evaluation for Robosuite PickPlace ===\n")
+    print("=== Model Evaluation for Robosuite PickPlace ===\n")
 
     single_object_mode = True  # Set to match your training config
-    model_path = "out/sac_panda_pick_place"
-    norm_path = "out/vec_normalize.pkl"
+    model_type = "PPO"
+
+    model_path = f"out/{model_type}_panda_pick_place"
+    norm_path = f"out/{model_type}_vec_normalize.pkl"
 
     print(f"Configuration:")
     print(f"  Model: {model_path}")
@@ -91,7 +92,7 @@ def main():
         print("Loading normalization statistics...")
         env = VecNormalize.load(norm_path, env)
         env.training = False  # Disable updates during evaluation
-        env.norm_reward = False  # Match training
+        env.norm_reward = True  # Match training
         print("✓ Normalization loaded\n")
     else:
         print("WARNING: No normalization stats found!")
@@ -104,8 +105,15 @@ def main():
         return
 
     print(f"Loading model from {model_path}...")
-    model = SAC.load(model_path)
+    if model_type == "SAC":
+        model = SAC.load(model_path)
+    elif model_type == "PPO":
+        model = PPO.load(model_path)
+    else:
+        model = None
+        print(f"Unknown model type: {model_type}")
     print("Model loaded\n")
+
 
     print("Starting evaluation...")
     print("Press Ctrl+C to stop\n")
@@ -120,7 +128,7 @@ def main():
         while True:
             # Get action from model
             # deterministic=True for evaluation (no exploration noise)
-            action, _ = model.predict(obs, deterministic=True)
+            action, _ = model.predict(obs, deterministic=False)
 
             # Execute action
             obs, reward, done, info = env.step(action)

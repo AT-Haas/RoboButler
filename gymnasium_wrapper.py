@@ -14,8 +14,6 @@ class RobosuiteGymnasiumAdapter(gym.Env):
     def __init__(self, env, keys=None):
         self.env = env
 
-        if keys is None:
-            keys = ['robot0_proprio-state', 'object-state', 'robot0_eef_pos']
         self.keys = keys
 
         # Build Observation Space
@@ -25,9 +23,7 @@ class RobosuiteGymnasiumAdapter(gym.Env):
         for key in self.keys:
             if key in env_obs_spec:
                 flat_dim = np.prod(env_obs_spec[key].shape)
-                space_dict[key] = spaces.Box(
-                    low=-np.inf, high=np.inf, shape=(flat_dim,), dtype=np.float32
-                )
+                space_dict[key] = spaces.Box(low=-np.inf, high=np.inf, shape=(flat_dim,), dtype=np.float32)
 
         self.observation_space = spaces.Dict(space_dict)
 
@@ -68,12 +64,17 @@ class RelativePositionWrapper(gym.ObservationWrapper):
 
         original_space = self.observation_space
         new_spaces = original_space.spaces.copy()
-        new_spaces['eef_to_can'] = spaces.Box(low=-np.inf, high=np.inf, shape=(3,), dtype=np.float32)
-        new_spaces['eef_to_can_scalar_distance'] = spaces.Box(low=-np.inf, high=np.inf, shape=(1,), dtype=np.float32)
+
         # 2. Bin Goals (Gated)
         new_spaces["can_to_bin"] = spaces.Box(low=-np.inf, high=np.inf, shape=(3,), dtype=np.float32)
         new_spaces["can_to_bin_scalar_distance"] = spaces.Box(low=-np.inf, high=np.inf, shape=(1,), dtype=np.float32)
         self.cached_bin_pos = None
+
+        # 3. Obstacle relative features
+        for obj in ["Can"]:#, "Cereal", "Milk", "Bread"]:
+            if f"{obj}_pos" in original_space.spaces:
+                new_spaces[f"eef_to_{obj}"] = spaces.Box(low=-np.inf, high=np.inf, shape=(3,), dtype=np.float32)
+                new_spaces[f"eef_to_{obj}_scalar_distance"] = spaces.Box(low=-np.inf, high=np.inf, shape=(1,), dtype=np.float32)
 
         self.observation_space = spaces.Dict(new_spaces)
 
@@ -112,7 +113,7 @@ class RelativePositionWrapper(gym.ObservationWrapper):
                 bin_body_id = root_env.sim.model.body_name2id("bin3")
                 pos = root_env.sim.data.body_xpos[bin_body_id]
                 self.cached_bin_pos = np.array(pos)
-                print(f"INFO: Bin location found in root_env: {pos}")
+                print(f"INFO: Bin location found in MUJOCO simulation model: {pos}")
                 return self.cached_bin_pos
             except Exception as e:
                 pass
@@ -134,13 +135,17 @@ class RelativePositionWrapper(gym.ObservationWrapper):
         can_pos = obs.get('Can_pos')
         bin_pos = self._get_bin_pos().astype(np.float32)
 
-        eef_to_can = (can_pos - eef_pos).astype(np.float32)
-        obs['eef_to_can'] = eef_to_can
-        obs['eef_to_can_scalar_distance'] = np.array([np.linalg.norm(eef_to_can)], dtype=np.float32)  # Should help the critic
-
         can_to_bin = (bin_pos - can_pos).astype(np.float32)
         obs['can_to_bin'] = can_to_bin  # Should help the actor finding the bin (currently only lifting not placing)
         obs['can_to_bin_scalar_distance'] = np.array([np.linalg.norm(can_to_bin)], dtype=np.float32)  # Should help the critic
+
+        # 3. Obstacles
+        for obj in ["Can"]:  #, "Cereal", "Milk", "Bread"]:
+            key = f"{obj}_pos"
+            if key in obs:
+                eef_to_obj = (obs[key] - eef_pos).astype(np.float32)
+                obs[f"eef_to_{obj}"] = eef_to_obj
+                obs[f"eef_to_{obj}_scalar_distance"] = np.array([np.linalg.norm(eef_to_obj)], dtype=np.float32)  # Should help the critic
 
         return obs
 
