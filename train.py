@@ -69,24 +69,13 @@ def make_panda_env(rank: int, log_dir: str, use_single_object: bool = True):
         # 1. API Adapter + Key Selection
         env = RobosuiteGymnasiumAdapter(
             env_raw,
-            keys=[
-                'robot0_eef_pos',
-                'robot0_gripper_qpos',
-                'Can_pos',
-            ]
+            keys=['robot0_eef_pos', 'robot0_gripper_qpos', 'Can_pos',]
         )
 
         env = QuietResetWrapper(env)
-
-        # 2. Feature Engineering
         env = RelativePositionWrapper(env)
-
-        # 3. 4-DoF conversion
         env = ActionTo4DoFWrapper(env)
-
-        # 4. Time limit
         env = TimeLimit(env, max_episode_steps=MAX_EPISODE_LENGTH)
-
         env = Monitor(env, filename=f"{log_dir}/env_{rank}")
 
         return env
@@ -98,22 +87,22 @@ def main():
     os.system('cls' if os.name == 'nt' else 'clear')
     print("=== Training for Robosuite PickPlace ===\n")
 
-    use_single_object = True
-    model_type = "SAC"
-    log_dir = "out/training_logs/"
-    os.makedirs(log_dir, exist_ok=True)
+    USE_SINGLE_OBJECT = True
+    MODEL_TYPE = "SAC"
+    LOG_DIR = "out/training_logs/"
+    os.makedirs(LOG_DIR, exist_ok=True)
 
     # Training configuration
     num_envs = 3
     env_fns = [
-        make_panda_env(i, log_dir, use_single_object=use_single_object)
+        make_panda_env(i, LOG_DIR, use_single_object=USE_SINGLE_OBJECT)
         for i in range(num_envs)
     ]
     vec_env = SubprocVecEnv(env_fns)
     vec_env = VecNormalize(vec_env, norm_obs=True, norm_reward=True, clip_obs=10.)
 
     # Creating SAC model with MultiInputPolicy to enable vision easier later
-    if model_type == "SAC":
+    if MODEL_TYPE == "SAC":
         model = SAC(
             "MultiInputPolicy",
             vec_env,
@@ -130,7 +119,7 @@ def main():
             learning_starts=10_000,
             tensorboard_log="out/panda_tensorboard/"
         )
-    elif model_type == "PPO":
+    elif MODEL_TYPE == "PPO":
         model = PPO(
             "MultiInputPolicy",
             vec_env,
@@ -146,15 +135,15 @@ def main():
         )
     else:
         model = None
-        print(f"Unknown model_type: {model_type}")
+        print(f"Unknown MODEL_TYPE: {MODEL_TYPE}")
 
-    print(f"Starting {model_type} training with {num_envs} environments")
+    print(f"Starting {MODEL_TYPE} training with {num_envs} environments")
     print(f"Observation Space: {vec_env.observation_space}")
     print(f"Action Space: {vec_env.action_space}\n")
 
     print("Key Setup:")
     print("4-DoF control (X, Y, Z, Gripper)")
-    if use_single_object:
+    if USE_SINGLE_OBJECT:
         print("Only can object")
     else:
         print(f"All four objects")
@@ -168,8 +157,8 @@ def main():
 
     print("\nTraining complete!")
     os.makedirs("out", exist_ok=True)
-    model.save(f"out/{model_type}_panda_pick_place")
-    vec_env.save(f"out/{model_type}_vec_normalize.pkl")
+    model.save(f"out/{MODEL_TYPE}_panda_pick_place")
+    vec_env.save(f"out/{MODEL_TYPE}_vec_normalize.pkl")
     vec_env.close()
 
 
