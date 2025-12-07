@@ -1,31 +1,35 @@
 import os
-from stable_baselines3 import SAC, PPO
-from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
-from train import QuietResetWrapper
-
+# Set environment variable (Best practice, though seemingly ignored)
 os.environ["MUJOCO_GL"] = "glfw"
 
+from stable_baselines3 import SAC, PPO
+from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 import robosuite as suite
 from robosuite import load_composite_controller_config
-from gymnasium.wrappers import TimeLimit
 
+# Monkey patch robosuite since MUJOCO_GL not set correctly
+try:
+    from robosuite.utils import binding_utils
+
+    # print(f"DEBUG: Overwriting binding_utils._MUJOCO_GL (was {getattr(binding_utils, '_MUJOCO_GL', 'unknown')}) to 'glfw'")
+    binding_utils._MUJOCO_GL = "glfw"
+except ImportError:
+    pass
+
+from train import QuietResetWrapper
+from gymnasium.wrappers import TimeLimit
 from gymnasium_wrapper import (
     RobosuiteGymnasiumAdapter,
     RelativePositionWrapper,
     ActionTo4DoFWrapper
 )
+from GifRecorderCallback import GifRecorderCallback
 
 MAX_EPISODE_LENGTH = 200
 
 
-def make_eval_env(single_object_mode=True):
-    """
-    Creates evaluation environment with SAME wrapper stack as training.
-
-    Args:
-        single_object_mode: True = only can, False = all objects
-    """
+def make_eval_env(single_object_mode=True, generate_gif=False):
     controller_config = load_composite_controller_config(
         controller="BASIC",
         robot="Panda"
@@ -34,86 +38,76 @@ def make_eval_env(single_object_mode=True):
     env_raw = suite.make(
         env_name="PickPlace",
         robots="Panda",
-        has_renderer=True,  # Render ON for visualization
-        has_offscreen_renderer=False,
+        has_renderer=not generate_gif,
+        has_offscreen_renderer=generate_gif,
         use_camera_obs=False,
         control_freq=20,
         horizon=MAX_EPISODE_LENGTH + 1,
-        ignore_done=False,  # Allow success state
+        ignore_done=False,
         reward_shaping=True,
         controller_configs=controller_config,
         object_type="can",
-        single_object_mode=2 if single_object_mode else 0,  # Match training
+        single_object_mode=2 if single_object_mode else 0,
     )
 
-    # 1. API Adapter + Key Selection
     env = RobosuiteGymnasiumAdapter(
         env_raw,
-        keys=[
-            'robot0_eef_pos',
-            'robot0_gripper_qpos',
-            'Can_pos',
-        ]
+        keys=['robot0_eef_pos', 'robot0_gripper_qpos', 'Can_pos']
     )
 
     env = QuietResetWrapper(env)
-
-    # 2. Feature Engineering
     env = RelativePositionWrapper(env)
-
-    # 3. 4-DoF conversion (must match training!)
     env = ActionTo4DoFWrapper(env)
-
-    # 4. Time limit
     env = TimeLimit(env, max_episode_steps=MAX_EPISODE_LENGTH)
 
     return env
 
 
 def main():
-    print("=== Model Evaluation for Robosuite PickPlace ===\n")
+    print("=== Model Evaluation ===\n")
 
-    single_object_mode = True  # Set to match your training config
-    model_type = "PPO"
+    SINGLE_OBJECT_MODE = True
+    GENERATE_GIF = True
+    MODEL_TYPE = "SAC"
 
-    model_path = f"out/{model_type}_panda_pick_place"
-    norm_path = f"out/{model_type}_vec_normalize.pkl"
+    model_path = f"out/{MODEL_TYPE}_panda_pick_place"
+    norm_path = f"out/{MODEL_TYPE}_vec_normalize.pkl"
 
     print(f"Configuration:")
+    print(f"  Mode: {'GIF Generation' if GENERATE_GIF else 'Live Viewer'}")
     print(f"  Model: {model_path}")
-    print(f"  Normalization: {norm_path}")
-    print(f"  Single object: {single_object_mode}\n")
 
-    # Create vectorized environment
-    env = DummyVecEnv([lambda: make_eval_env(single_object_mode)])
+    env = DummyVecEnv([lambda: make_eval_env(SINGLE_OBJECT_MODE, generate_gif=GENERATE_GIF)])
 
-    # Load normalization statistics (CRITICAL!)
     if os.path.exists(norm_path):
         print("Loading normalization statistics...")
         env = VecNormalize.load(norm_path, env)
-        env.training = False  # Disable updates during evaluation
-        env.norm_reward = True  # Match training
-        print("✓ Normalization loaded\n")
+        env.training = False
+        env.norm_reward = True
+        print("Normalization loaded\n")
     else:
         print("WARNING: No normalization stats found!")
-        print("Agent will see unnormalized observations and likely fail.\n")
 
-    # Load trained model
     if not os.path.exists(model_path + ".zip"):
         print(f"ERROR: Model not found at {model_path}.zip")
-        print("Train a model first using train.py")
         return
 
-    print(f"Loading model from {model_path}...")
-    if model_type == "SAC":
+    print(f"Loading model...")
+    if MODEL_TYPE == "SAC":
         model = SAC.load(model_path)
-    elif model_type == "PPO":
+    elif MODEL_TYPE == "PPO":
         model = PPO.load(model_path)
     else:
-        model = None
-        print(f"Unknown model type: {model_type}")
+        print(f"ERROR: Model type {MODEL_TYPE} not supported")
     print("Model loaded\n")
 
+    gif_callback = None
+    if GENERATE_GIF:
+        gif_callback = GifRecorderCallback()
+        gif_callback.eval_env = env
+        # --- FIX: Manually attach the model to the callback ---
+        gif_callback.model = model
+        # ----------------------------------------------------
 
     print("Starting evaluation...")
     print("Press Ctrl+C to stop\n")
@@ -126,42 +120,44 @@ def main():
 
     try:
         while True:
-            # Get action from model
-            # deterministic=True for evaluation (no exploration noise)
-            action, _ = model.predict(obs, deterministic=False)
-
-            # Execute action
+            action, _ = model.predict(obs, deterministic=True)
             obs, reward, done, info = env.step(action)
             total_reward += reward[0]
             step_count += 1
 
-            # Render (this will be visible if has_renderer=True)
-            env.render()
+            if GENERATE_GIF:
+                # Calls BaseCallback.on_step() -> _on_step()
+                gif_callback.on_step()
+            else:
+                env.render()
 
-            # Check if episode finished
             if done[0]:
                 print(f"Episode {episode_num} finished:")
                 print(f"  Steps: {step_count}")
                 print(f"  Total reward: {total_reward:.2f}")
 
-                # Check for success in info dict
                 if 'success' in info[0]:
                     success = info[0]['success']
                     print(f"  Success: {success}")
 
+                if GENERATE_GIF:
+                    gif_callback.save_gif(filename_prefix="pickplace_can_eval")
+
                 print("-" * 50)
 
-                # Reset for next episode
                 episode_num += 1
                 total_reward = 0
                 step_count = 0
-                # Note: VecEnv automatically resets, obs is already the new reset state
+
+                if GENERATE_GIF and episode_num > 1:
+                    print("GIF limit reached (1 episode). Exiting.")
+                    break
 
     except KeyboardInterrupt:
         print("\nEvaluation stopped by user.")
-    finally:
+        if GENERATE_GIF:
+            gif_callback.save_gif(filename_prefix="interrupted_run")
         env.close()
-        print("Environment closed.")
 
 
 if __name__ == "__main__":
