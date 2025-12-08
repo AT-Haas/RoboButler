@@ -37,7 +37,7 @@ class GifRecorderCallback(BaseCallback):
             return
 
         self.episode_counter += 1
-        DIR = "media/phase1/"
+        DIR = "phase1_artifacts/media/"
         os.makedirs(DIR, exist_ok=True)
         filename = f"{DIR}/{filename_prefix}.gif"
         print(f"  Saving GIF to {filename}...")
