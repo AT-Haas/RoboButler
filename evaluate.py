@@ -1,6 +1,6 @@
 import os
 
-# Set environment variable (Best practice, though seemingly ignored)
+# Set environment variable (seemingly ignored)
 os.environ["MUJOCO_GL"] = "glfw"
 
 from stable_baselines3 import SAC, PPO
@@ -67,8 +67,8 @@ def main():
     print("=== Model Evaluation ===\n")
 
     SINGLE_OBJECT_MODE = True
-    GENERATE_GIF = True
-    MODEL_TYPE = "SAC"
+    GENERATE_GIF = False
+    MODEL_TYPE = "PPO"
 
     model_path = f"out/{MODEL_TYPE}_panda_pick_place"
     norm_path = f"out/{MODEL_TYPE}_vec_normalize.pkl"
@@ -105,9 +105,7 @@ def main():
     if GENERATE_GIF:
         gif_callback = GifRecorderCallback()
         gif_callback.eval_env = env
-        # --- FIX: Manually attach the model to the callback ---
         gif_callback.model = model
-        # ----------------------------------------------------
 
     print("Starting evaluation...")
     print("Press Ctrl+C to stop\n")

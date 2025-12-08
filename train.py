@@ -88,7 +88,7 @@ def main():
     print("=== Training for Robosuite PickPlace ===\n")
 
     USE_SINGLE_OBJECT = True
-    MODEL_TYPE = "SAC"
+    MODEL_TYPE = "PPO"
     LOG_DIR = "out/training_logs/"
     os.makedirs(LOG_DIR, exist_ok=True)
 
@@ -124,11 +124,12 @@ def main():
             "MultiInputPolicy",
             vec_env,
             verbose=1,
-            n_steps=512,
-            batch_size=256,  # Larger batches stabilize critic
+            n_steps=2048,
+            batch_size=128,
             n_epochs=10,
-            ent_coef=0.01,  # Don’t set to zero: promotes exploration
             learning_rate=3e-4,
+            clip_range=0.2,
+            ent_coef=0.01,
             gamma=0.99,
             gae_lambda=0.95,
             tensorboard_log="out/panda_tensorboard/"
