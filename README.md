@@ -38,7 +38,7 @@ The curves clearly show:
 
 - PPO learns very fast at the beginning, but tends to **plateau** after learning to lift
 - SAC learns slower, but learns to place **unstably and inconsistently**
-- After carefully tuning entropy, batch sizes, and reward-related features, SAC **rarely** learns placement  
+- After carefully tuning entropy, batch sizes, and observation space, SAC **rarely** learns placement  
   → *2 out of 7 successful full-task runs so far*
 
 | Algorithm | Behaviour     | Outcome                                                              |
@@ -90,32 +90,74 @@ Reduces the dimensionality of the problem to accelerate convergence:
 ├── train.py # Main training script (SAC/PPO + VecEnv)
 ├── gymnasium_wrapper.py # Adapter + feature + action wrappers
 ├── evaluate.py # Script to visualize learned policy
-├── silence_robosuite_utils.py # Utility to suppress Robosuite log spam
+├── panda_env_builder.py # Contains class to create the panda robosuite environment
 ├── plot_learning_curve.py # Plot the learning curve (avg. reward over steps) from exported Tensorboard csv files
 ├── out/
+│ ├── media/ # Contains some outputted media (gifs, graphs, ...)
+│ ├── models/ # Contains outputted models and normalizations
+│ │ ├── PPO_panda_pick_place.zip # Saved PPO model (default path)
+│ │ ├── PPO_vec_normalize.pkl # Saved normalization statistics (default path)
+│ │ ├── SAC_panda_pick_place.zip # Saved SAC model (default path)
+│ │ └── SAC_vec_normalize.pkl # Saved normalization statistics (default path)
 │ ├── training_logs/ # Monitor logs for each env
-│ ├── panda_tensorboard/ # TensorBoard logs
-│ ├── PPO_panda_pick_place.zip # Saved PPO model
-│ ├── PPO_vec_normalize.pkl # Saved normalization statistics
-│ ├── SAC_panda_pick_place.zip # Saved SAC model
-│ └── SAC_vec_normalize.pkl # Saved normalization statistics
-├── media/ # Contains some media (gifs, graphs, ...) for each phase
-├── models/ # Contains some of the most important models and normalizations for each phase
-└── README.md
+│ └── panda_tensorboard/ # TensorBoard logs
+├── phase1_artifacts/
+│ ├── media/ # Contains some meaningful media (gifs, graphs, ...) for phase 1
+│ └── models/ # Contains some of the most important models and normalizations of phase 1
+├── README.md
+└── LICENSE
 ```
 
 ## Installation
 
+### Using conda (recommended)
+
 ```bash
-# Clone the repository
-git clone [https://github.com/AT-Haas/RoboButler.git](https://github.com/AT-Haas/RoboButler.git)
+# 1. Clone the repository
+git clone https://github.com/AT-Haas/RoboButler.git
 cd RoboButler
 
-# Create a virtual environment
-python -m venv venv
-source venv/bin/activate  # or venv\Scripts\activate on Windows
+# 2. Create the environment from environment.yml
+# We use -n to force the name "robo_butler" regardless of what is in the yaml
+conda env create -f environment.yml -n robo_butler
 
-# Install dependencies
+# 3. Activate the environment
+conda activate robo_butler
+```
+
+### Using pip
+
+Windows:
+```bash
+# 1. Clone the repository
+git clone https://github.com/AT-Haas/RoboButler.git
+cd RoboButler
+
+# 2. Create the virtual environment using Python 3.11
+# (Requires Python 3.11 to be installed and accessible)
+python -3.11 -m venv venv
+
+# 3. Activate the environment
+.\venv\Scripts\activate
+
+# 4. Install dependencies
+pip install -r requirements.txt
+```
+
+Linux/Mac:
+```bash
+# 1. Clone the repository
+git clone https://github.com/AT-Haas/RoboButler.git
+cd RoboButler
+
+# 2. Create the virtual environment using Python 3.11
+# (Requires python3.11 to be installed on your system)
+python3.11 -m venv venv
+
+# 3. Activate the environment
+source venv/bin/activate
+
+# 4. Install dependencies
 pip install -r requirements.txt
 ```
 
@@ -124,49 +166,65 @@ pip install -r requirements.txt
 ### Training
 The training script utilizes `SubprocVecEnv` for parallel data collection.
 
+For using SAC:
 ```bash
 python train.py
 ```
+
+You can also specify the algorithm:
+```bash
+python train.py --model_type PPO
+```
+
 *Configuration such as MAX_EPISODE_LENGTH, num_envs, and hyperparameters can be modified directly in train.py.*
 
 ### Evaluation
 To visualize the trained agent and render the environment:
 
 ```bash
-python evaluation.py
+python evaluate.py
 ```
-This loads the saved model and normalization statistics from the `out/` directory and runs a deterministic evaluation loop.
+This loads the saved model and normalization statistics from the `./out/models/` directory (default SAC) and runs a deterministic evaluation loop.
+
+You can also specify a model and normalization path as well as generate a GIF instead of having a live viewer, e.g. like this to see the best SAC run so far:
+```bash
+python evaluate.py --model_path ./phase1_artifacts/models/SAC_3_placing_fast_learning/SAC_3_model.zip  --normalization_path ./phase1_artifacts/models/SAC_3_placing_fast_learning/SAC_3_normalization.pkl  -generate_gif True
+```
 
 ## Current Project Status — *Phase 1 Complete*
 
-| Skill                              |      Status      |
-|------------------------------------|:----------------:|
-| RL pipeline working end-to-end     |        ✅         |
-| Learned **grasping** reliably      |        ✅         |
-| Learned **lifting** quite reliably |       (✅)        |
-| Learned **placing** occasionally   | 🟡 inconsistent  |
-| Only proprioception observations   | ⚠️ no vision yet |
+| Skill                                   |      Status      |
+|-----------------------------------------|:----------------:|
+| RL pipeline working end-to-end          |        ✅         |
+| Learned **grasping** reliably           |        ✅         |
+| Learned **lifting** reliably (only SAC) |       (✅)        |
+| Learned **placing** occasionally        | 🟡 inconsistent  |
+| Only proprioception observations        | ⚠️ no vision yet |
 
 ---
 
 ## Phase 2 — Planned Extensions
 
-These will move the project toward **research-relevant** robotics learning:
-
-### Observation Space
-- Add camera observations (RGB-D / wrist cam)
-- Add touch / tactile sensor observations
+These will move the project from a simple test project to an actually **research-relevant** robotics learning:
 
 ### Model-Based RL
 - Explore trajectory optimization + learned dynamics
 - MBPO / MPC / diffusion policies
 
 ### Generalization
+- BC for robust placement
 - Domain randomization (textures, lighting, object shapes)
 - Multi-object: cereal, milk, bread → distractors
-- Curriculum learning for robust placement
-- BC for robust placement
+
+### Observation Space
+- Add camera observations (RGB-D / wrist cam)
+- Add touch / tactile sensor observations
 
 ### Skill Structure
 - Staged policies (grasp → transport → place)
 - Success-based reward shaping or hindsight relabeling
+
+### Quite advanced (ultimate goal)
+- Advanced SOTA MBRL (like DreamerV3, Drama, ...)
+- Meta RL (like VariBAD, Hypernetworks in RL, PACOH-RL, ...)
+- VLAs (like RT-1, RT-2, OpenVLA, ThinkACt, ...)

@@ -1,4 +1,4 @@
-name: MyRoboButler
+name: robo_butler
 channels:
   - defaults
 dependencies:
