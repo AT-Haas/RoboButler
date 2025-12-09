@@ -3,6 +3,7 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
 import seaborn as sns
 import os
+import logging
 
 FILES = {
     "PPO 1": "./phase1_artifacts/media/learning_curve_data/PPO_5__PPO_1.csv",
@@ -17,7 +18,7 @@ X_LABEL = "Steps"
 Y_LABEL = "Average Reward"
 OUTPUT_FILENAME = "./out/media/learning_curves.png"
 
-SMOOTHING_STEP_HORIZON = 30_000  # Increased slightly for smoother visualization
+SMOOTHING_STEP_HORIZON = 30_000  # For smoother visualization
 X_LIMITS = (0, 1_000_000)
 Y_LIMITS = (None, None)
 
@@ -50,7 +51,14 @@ def get_color_mapping(files_dict):
     return color_map
 
 
-def plot_thesis_graph():
+def plot_learning_curve():
+    # Setup logging
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - %(levelname)s - %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
+
     # Set style
     sns.set_theme(style="whitegrid", context="paper", font_scale=1.2)
     plt.figure(figsize=(10, 6))
@@ -75,7 +83,7 @@ def plot_thesis_graph():
             dynamic_window = int(SMOOTHING_STEP_HORIZON / avg_step_diff) if avg_step_diff > 0 else 1
             dynamic_window = max(1, dynamic_window)
 
-            print(f"{label_name}: Avg Step Diff = {avg_step_diff:.0f} | Window Size = {dynamic_window}")
+            logging.info(f"{label_name}: Avg Step Diff = {avg_step_diff:.0f} | Window Size = {dynamic_window}")
 
             # 3. Apply Rolling Mean
             df['Smoothed'] = df['Value'].rolling(window=dynamic_window, min_periods=1).mean()
@@ -90,7 +98,7 @@ def plot_thesis_graph():
             plt.plot(df['Step'], df['Smoothed'], color=color, linewidth=2.5, label=label_name)
 
         except FileNotFoundError:
-            print(f"Error: Could not find file at {file_path}")
+            logging.error(f"Error: Could not find file at {file_path}")
             continue
 
     # Graph Styling
@@ -114,10 +122,10 @@ def plot_thesis_graph():
     if output_dir and not os.path.exists(output_dir):
         os.makedirs(output_dir)
 
-    print(f"Saving graph to {OUTPUT_FILENAME}...")
+    logging.info(f"Saving graph to {OUTPUT_FILENAME}...")
     plt.savefig(OUTPUT_FILENAME, dpi=300, bbox_inches='tight')
     plt.show()
 
 
 if __name__ == "__main__":
-    plot_thesis_graph()
+    plot_learning_curve()

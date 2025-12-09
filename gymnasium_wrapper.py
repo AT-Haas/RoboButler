@@ -1,7 +1,7 @@
-#gymnasium_wrapper.py
 import numpy as np
 import gymnasium as gym
 from gymnasium import spaces
+import logging
 
 
 class RobosuiteGymnasiumAdapter(gym.Env):
@@ -96,9 +96,9 @@ class RelativePositionWrapper(gym.ObservationWrapper):
                     pos = root_env.target_bin_placements[can_id]
                     # Ensure it's not the default [0,0,0] if initialized empty
                     if np.linalg.norm(pos) < 0.1:
-                        print(f"WARNING: Bin location seems odd: bin_pos = {pos}")
+                        logging.warning(f"Bin location seems odd: bin_pos = {pos}")
                     self.cached_bin_pos = pos
-                    print(f"INFO: Bin location found in root_env: {pos}")
+                    logging.info(f"Bin location found in root_env: {pos}")
                     return pos
             except Exception as e:
                 # Fallthrough to Strategy B
@@ -113,7 +113,7 @@ class RelativePositionWrapper(gym.ObservationWrapper):
                 bin_body_id = root_env.sim.model.body_name2id("bin3")
                 pos = root_env.sim.data.body_xpos[bin_body_id]
                 self.cached_bin_pos = np.array(pos)
-                print(f"INFO: Bin location found in MUJOCO simulation model: {pos}")
+                logging.info(f"Bin location found in MUJOCO simulation model: {pos}")
                 return self.cached_bin_pos
             except Exception as e:
                 pass
@@ -123,10 +123,10 @@ class RelativePositionWrapper(gym.ObservationWrapper):
         default_can_bin = np.array([0.15, 0.23, 0.8], dtype=np.float32)
 
         # DEBUG: Print what we actually found so we can fix the code if needed
-        print(f"DEBUG: Root env type: {type(root_env)}")
-        print(f"DEBUG: Root env attributes: {dir(root_env)}")
+        # logging.debug(f"Root env type: {type(root_env)}")
+        # logging.debug(f"Root env attributes: {dir(root_env)}")
 
-        print(f"WARNING: Could not find dynamic bin pos. Using default: {default_can_bin}")
+        logging.warning(f"Could not find dynamic bin pos. Using default: {default_can_bin}")
         self.cached_bin_pos = default_can_bin
         return default_can_bin
 

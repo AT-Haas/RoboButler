@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import zipfile
+import logging
 
 os.environ["MUJOCO_GL"] = "glfw"  # Set environment variable (seemingly ignored)
 
@@ -11,12 +12,12 @@ from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 # Monkey patch robosuite since MUJOCO_GL not set correctly
 try:
     from robosuite.utils import binding_utils
-    # print(f"DEBUG: Overwriting binding_utils._MUJOCO_GL (was {getattr(binding_utils, '_MUJOCO_GL', 'unknown')}) to 'glfw'")
+    # logging.debug(f"DEBUG: Overwriting binding_utils._MUJOCO_GL (was {getattr(binding_utils, '_MUJOCO_GL', 'unknown')}) to 'glfw'")
     binding_utils._MUJOCO_GL = "glfw"
 except ImportError:
     pass
 
-from GifRecorderCallback import GifRecorderCallback
+from gif_recorder_callback import GifRecorderCallback
 from panda_env_builder import PandaEnvBuilder
 
 
@@ -26,14 +27,14 @@ def load_model_auto(model_path, env=None):
         with zipfile.ZipFile(model_path, "r") as archive:
             # "data" is the standard internal file name for SB3 parameters
             if "data" not in archive.namelist():
-                print(f"Error: Could not find 'data' in {model_path}. Is this a valid SB3 model?")
+                logging.error(f"Could not find 'data' in {model_path}. Is this a valid SB3 model?")
                 return None
 
             # 2. Read and decode the JSON data
             with archive.open("data") as f:
                 data = json.loads(f.read().decode("utf-8"))
     except Exception as e:
-        print(f"Error inspecting model file: {e}")
+        logging.error(f"Error inspecting model file: {e}")
         return None
 
     # 3. Infer algorithm from specific unique keys
@@ -41,20 +42,27 @@ def load_model_auto(model_path, env=None):
     # PPO has 'clip_range', 'n_epochs', 'gae_lambda'
 
     if "tau" in data and "ent_coef" in data:
-        print(f"Detected algorithm: SAC")
+        logging.info(f"Detected algorithm: SAC")
         return SAC.load(model_path, env=env)
 
     elif "clip_range" in data and "n_epochs" in data:
-        print(f"Detected algorithm: PPO")
+        logging.info(f"Detected algorithm: PPO")
         return PPO.load(model_path, env=env)
 
     else:
-        print("Error: Could not automatically identify algorithm (SAC or PPO).")
-        print("Keys found:", list(data.keys())[:5], "...")
+        logging.error("Could not automatically identify algorithm (SAC or PPO).")
+        logging.error(f"Keys found: {list(data.keys())[:5]} ...")
         return None
 
 def main():
-    print("=== Model Evaluation ===\n")
+    # Setup logging
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - %(levelname)s - %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
+
+    logging.info("=== Model Evaluation ===")
 
     # Argument Parsing Logic
     parser = argparse.ArgumentParser(description="Train a generic PickPlace agent.")
@@ -89,9 +97,9 @@ def main():
     MODEL_PATH = args.model_path
     NORM_PATH = args.normalization_path
 
-    print(f"Configuration:")
-    print(f"  Mode: {'GIF Generation' if GENERATE_GIF else 'Live Viewer'}")
-    print(f"  Model: {MODEL_PATH}")
+    logging.info(f"Configuration:")
+    logging.info(f"  Mode: {'GIF Generation' if GENERATE_GIF else 'Live Viewer'}")
+    logging.info(f"  Model: {MODEL_PATH}")
 
     env_builder = PandaEnvBuilder(
         rank=0,
@@ -104,21 +112,21 @@ def main():
     env = DummyVecEnv([env_builder])
 
     if os.path.exists(NORM_PATH):
-        print("Loading normalization statistics...")
+        logging.info("Loading normalization statistics...")
         env = VecNormalize.load(NORM_PATH, env)
         env.training = False
         env.norm_reward = True
-        print("Normalization loaded\n")
+        logging.info("Normalization loaded")
     else:
-        print("WARNING: No normalization stats found!")
+        logging.warning("No normalization stats found!")
 
     if not os.path.exists(MODEL_PATH):
-        print(f"ERROR: Model not found at {MODEL_PATH}")
+        logging.error(f"Model not found at {MODEL_PATH}")
         return
 
-    print(f"Loading model...")
+    logging.info(f"Loading model...")
     model = load_model_auto(model_path=MODEL_PATH, env=env)
-    print("Model loaded\n")
+    logging.info("Model loaded")
 
     gif_callback = None
     if GENERATE_GIF:
@@ -126,9 +134,9 @@ def main():
         gif_callback.eval_env = env
         gif_callback.model = model
 
-    print("Starting evaluation...")
-    print("Press Ctrl+C to stop\n")
-    print("-" * 50)
+    logging.info("Starting evaluation...")
+    logging.info("Press Ctrl+C to stop")
+    logging.info("-" * 50)
 
     obs = env.reset()
     episode_num = 1
@@ -149,29 +157,29 @@ def main():
                 env.render()
 
             if done[0]:
-                print(f"Episode {episode_num} finished:")
-                print(f"  Steps: {step_count}")
-                print(f"  Total reward: {total_reward:.2f}")
+                logging.info(f"Episode {episode_num} finished:")
+                logging.info(f"  Steps: {step_count}")
+                logging.info(f"  Total reward: {total_reward:.2f}")
 
                 if 'success' in info[0]:
                     success = info[0]['success']
-                    print(f"  Success: {success}")
+                    logging.info(f"  Success: {success}")
 
                 if GENERATE_GIF:
                     gif_callback.save_gif(filename_prefix="pickplace_can_eval")
 
-                print("-" * 50)
+                logging.info("-" * 50)
 
                 episode_num += 1
                 total_reward = 0
                 step_count = 0
 
                 if GENERATE_GIF and episode_num > 1:
-                    print("GIF limit reached (1 episode). Exiting.")
+                    logging.info("GIF limit reached (1 episode). Exiting.")
                     break
 
     except KeyboardInterrupt:
-        print("\nEvaluation stopped by user.")
+        logging.info("\nEvaluation stopped by user.")
         if GENERATE_GIF:
             gif_callback.save_gif(filename_prefix="interrupted_run")
         env.close()

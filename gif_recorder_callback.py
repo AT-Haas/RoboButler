@@ -1,5 +1,5 @@
 import os
-
+import logging
 import numpy as np
 import imageio
 from stable_baselines3.common.callbacks import BaseCallback
@@ -40,6 +40,6 @@ class GifRecorderCallback(BaseCallback):
         DIR = "./out/media"
         os.makedirs(DIR, exist_ok=True)
         filename = f"{DIR}/{filename_prefix}.gif"
-        print(f"  Saving GIF to {filename}...")
+        logging.info(f"  Saving GIF to {filename}...")
         imageio.mimsave(filename, self.frames, fps=20)
         self.frames = []

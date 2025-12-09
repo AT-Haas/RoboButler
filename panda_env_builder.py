@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 import sys
 import os
+import logging
 
 os.environ["MUJOCO_GL"] = "glfw"
 
@@ -37,6 +38,18 @@ class PandaEnvBuilder:
         self.generate_gif = generate_gif
 
     def __call__(self):
+        # --- FIX: Configure logging for the child process ---
+        # When using SubprocVecEnv, this code runs in a separate process that
+        # does not inherit the logging config from train.py. We must set it again.
+        if self.rank == 0:
+            logging.basicConfig(
+                level=logging.INFO,
+                format='%(asctime)s - %(levelname)s - %(message)s',
+                datefmt='%Y-%m-%d %H:%M:%S',
+                force=True  # Force reconfiguration in this process
+            )
+        # ---------------------------------------------------
+
         # This is the exact code from your previous _init function
         with suppress_all_output():
             controller_config = load_composite_controller_config(
@@ -64,11 +77,11 @@ class PandaEnvBuilder:
 
         # Debug print (only first env)
         if self.rank == 0:
-            print("\n=== AVAILABLE OBSERVATION KEYS ===")
+            logging.info("=== AVAILABLE OBSERVATION KEYS ===")
             obs = env_raw.reset()
             for key in sorted(obs.keys()):
-                print(f"  {key}: shape={obs[key].shape}")
-            print("=" * 40 + "\n")
+                logging.info(f"  {key}: shape={obs[key].shape}")
+            logging.info("=" * 40)
 
         # Wrappers
         env = RobosuiteGymnasiumAdapter(

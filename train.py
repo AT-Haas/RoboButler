@@ -1,6 +1,7 @@
-#train.py
 import argparse
 import os
+import logging
+
 os.environ["MUJOCO_GL"] = "glfw"
 
 from stable_baselines3.common.vec_env import DummyVecEnv
@@ -10,12 +11,19 @@ from panda_env_builder import PandaEnvBuilder
 
 
 def main():
-    print("=== Training for Robosuite PickPlace ===\n")
+    # Setup logging
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - %(levelname)s - %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
+
+    logging.info("=== Training for Robosuite PickPlace ===")
 
     # Argument Parsing Logic
     parser = argparse.ArgumentParser(description="Train a generic PickPlace agent.")
     parser.add_argument(
-        "--model",
+        "--model_type",
         type=str,
         default="SAC",
         help="The algorithm to use for training (SAC or PPO). Defaults to SAC."
@@ -28,7 +36,7 @@ def main():
     )
     args = parser.parse_args()
 
-    MODEL_TYPE = args.model.upper()  # Convert input to uppercase to allow 'sac', 'Sac', 'SAC', etc.
+    MODEL_TYPE = args.model_type.upper()  # Convert input to uppercase to allow 'sac', 'Sac', 'SAC', etc.
     USE_SINGLE_OBJECT = args.use_single_object
 
     LOG_DIR = "./out/training_logs/"
@@ -78,27 +86,27 @@ def main():
         )
     else:
         model = None
-        print(f"Unknown MODEL_TYPE: {MODEL_TYPE}")
+        logging.error(f"Unknown MODEL_TYPE: {MODEL_TYPE}")
 
-    print(f"Starting {MODEL_TYPE} training with {num_envs} environments")
-    print(f"Observation Space: {vec_env.observation_space}")
-    print(f"Action Space: {vec_env.action_space}\n")
+    logging.info(f"Starting {MODEL_TYPE} training with {num_envs} environments")
+    logging.info(f"Observation Space: {vec_env.observation_space}")
+    logging.info(f"Action Space: {vec_env.action_space}")
 
-    print("Key Setup:")
-    print("4-DoF control (X, Y, Z, Gripper)")
+    logging.info("Key Setup:")
+    logging.info("4-DoF control (X, Y, Z, Gripper)")
     if USE_SINGLE_OBJECT:
-        print("Only can object")
+        logging.info("Only can object")
     else:
-        print(f"All four objects")
+        logging.info(f"All four objects")
 
     total_timesteps = 2_000_000
 
     try:
         model.learn(total_timesteps=total_timesteps, log_interval=4)
     except KeyboardInterrupt:
-        print("\nTraining interrupted. Saving model...")
+        logging.info("Training interrupted. Saving model...")
 
-    print("\nTraining complete!")
+    logging.info("Training complete!")
     os.makedirs("./out/models", exist_ok=True)
     model.save(f"./out/models/{MODEL_TYPE}_panda_pick_place")
     vec_env.save(f"./out/models/{MODEL_TYPE}_vec_normalize.pkl")
