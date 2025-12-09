@@ -9,16 +9,15 @@ from panda_env_builder import PandaEnvBuilder
 
 
 def main():
-    os.system('cls' if os.name == 'nt' else 'clear')
     print("=== Training for Robosuite PickPlace ===\n")
 
     USE_SINGLE_OBJECT = True
     MODEL_TYPE = "SAC"
-    LOG_DIR = "out/training_logs/"
+    LOG_DIR = "./out/training_logs/"
     os.makedirs(LOG_DIR, exist_ok=True)
 
     # Training configuration
-    num_envs = 3
+    num_envs = 2
     env_fns = [
         PandaEnvBuilder(rank=i, log_dir=LOG_DIR, use_single_object=USE_SINGLE_OBJECT, is_training_env=True)
         for i in range(num_envs)
@@ -82,9 +81,9 @@ def main():
         print("\nTraining interrupted. Saving model...")
 
     print("\nTraining complete!")
-    os.makedirs("out", exist_ok=True)
-    model.save(f"out/{MODEL_TYPE}_panda_pick_place")
-    vec_env.save(f"out/{MODEL_TYPE}_vec_normalize.pkl")
+    os.makedirs("./out/models", exist_ok=True)
+    model.save(f"./out/models/{MODEL_TYPE}_panda_pick_place")
+    vec_env.save(f"./out/models/{MODEL_TYPE}_vec_normalize.pkl")
     vec_env.close()
 
 

@@ -24,8 +24,8 @@ def main():
     GENERATE_GIF = False
     MODEL_TYPE = "PPO"
 
-    model_path = f"out/{MODEL_TYPE}_panda_pick_place"
-    norm_path = f"out/{MODEL_TYPE}_vec_normalize.pkl"
+    model_path = f"./out/models/{MODEL_TYPE}_panda_pick_place"
+    norm_path = f"./out/models/{MODEL_TYPE}_vec_normalize.pkl"
 
     print(f"Configuration:")
     print(f"  Mode: {'GIF Generation' if GENERATE_GIF else 'Live Viewer'}")
