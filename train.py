@@ -1,86 +1,11 @@
 #train.py
 import os
-
 os.environ["MUJOCO_GL"] = "glfw"
 
-import gymnasium as gym
-import robosuite as suite
-from robosuite import load_composite_controller_config
 from stable_baselines3.common.vec_env import DummyVecEnv
 from stable_baselines3 import SAC, PPO
-from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
-from gymnasium.wrappers import TimeLimit
-
-from silence_robosuite_utils import suppress_all_output
-from gymnasium_wrapper import (
-    RelativePositionWrapper,
-    RobosuiteGymnasiumAdapter,
-    ActionTo4DoFWrapper
-)
-
-MAX_EPISODE_LENGTH = 200
-
-class QuietResetWrapper(gym.Wrapper):
-    def reset(self, **kwargs):
-        with suppress_all_output():
-            return self.env.reset(**kwargs)
-
-
-def make_panda_env(rank: int, log_dir: str, use_single_object: bool = True):
-    """
-    Creates panda environment with Wrappers.
-    Args:
-        rank: index of environment
-        log_dir: directory to save logs
-        use_single_object: If True, only spawn can (no bread/cereal/milk)
-    """
-
-    def _init():
-        with suppress_all_output():
-            controller_config = load_composite_controller_config(
-                controller="BASIC",
-                robot="Panda"
-            )
-
-            env_raw = suite.make(
-                env_name="PickPlace",
-                robots="Panda",
-                has_renderer=False,
-                has_offscreen_renderer=False,
-                use_camera_obs=False,
-                control_freq=20,
-                horizon=MAX_EPISODE_LENGTH + 1,
-                reward_shaping=True,
-                controller_configs=controller_config,
-                object_type="can",
-                single_object_mode=2 if use_single_object else 0,
-            )
-
-        # Debug print (only first env)
-        if rank == 0:
-            print("\n=== AVAILABLE OBSERVATION KEYS ===")
-            obs = env_raw.reset()
-            for key in sorted(obs.keys()):
-                if 'can' in key.lower() or 'robot0_eef' in key or 'gripper' in key:
-                    print(f"  {key}: shape={obs[key].shape}")
-            print("=" * 40 + "\n")
-
-        # 1. API Adapter + Key Selection
-        env = RobosuiteGymnasiumAdapter(
-            env_raw,
-            keys=['robot0_eef_pos', 'robot0_gripper_qpos', 'Can_pos',]
-        )
-
-        env = QuietResetWrapper(env)
-        env = RelativePositionWrapper(env)
-        env = ActionTo4DoFWrapper(env)
-        env = TimeLimit(env, max_episode_steps=MAX_EPISODE_LENGTH)
-        env = Monitor(env, filename=f"{log_dir}/env_{rank}")
-
-        return env
-
-    return _init
+from panda_env_builder import PandaEnvBuilder
 
 
 def main():
@@ -88,14 +13,14 @@ def main():
     print("=== Training for Robosuite PickPlace ===\n")
 
     USE_SINGLE_OBJECT = True
-    MODEL_TYPE = "PPO"
+    MODEL_TYPE = "SAC"
     LOG_DIR = "out/training_logs/"
     os.makedirs(LOG_DIR, exist_ok=True)
 
     # Training configuration
     num_envs = 3
     env_fns = [
-        make_panda_env(i, LOG_DIR, use_single_object=USE_SINGLE_OBJECT)
+        PandaEnvBuilder(rank=i, log_dir=LOG_DIR, use_single_object=USE_SINGLE_OBJECT, is_training_env=True)
         for i in range(num_envs)
     ]
     vec_env = SubprocVecEnv(env_fns)

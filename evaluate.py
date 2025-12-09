@@ -1,66 +1,20 @@
 import os
-
-# Set environment variable (seemingly ignored)
-os.environ["MUJOCO_GL"] = "glfw"
+os.environ["MUJOCO_GL"] = "glfw"  # Set environment variable (seemingly ignored)
 
 from stable_baselines3 import SAC, PPO
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
-import robosuite as suite
-from robosuite import load_composite_controller_config
 
 # Monkey patch robosuite since MUJOCO_GL not set correctly
 try:
     from robosuite.utils import binding_utils
-
     # print(f"DEBUG: Overwriting binding_utils._MUJOCO_GL (was {getattr(binding_utils, '_MUJOCO_GL', 'unknown')}) to 'glfw'")
     binding_utils._MUJOCO_GL = "glfw"
 except ImportError:
     pass
 
-from train import QuietResetWrapper
-from gymnasium.wrappers import TimeLimit
-from gymnasium_wrapper import (
-    RobosuiteGymnasiumAdapter,
-    RelativePositionWrapper,
-    ActionTo4DoFWrapper
-)
 from GifRecorderCallback import GifRecorderCallback
+from panda_env_builder import PandaEnvBuilder
 
-MAX_EPISODE_LENGTH = 200
-
-
-def make_eval_env(single_object_mode=True, generate_gif=False):
-    controller_config = load_composite_controller_config(
-        controller="BASIC",
-        robot="Panda"
-    )
-
-    env_raw = suite.make(
-        env_name="PickPlace",
-        robots="Panda",
-        has_renderer=not generate_gif,
-        has_offscreen_renderer=generate_gif,
-        use_camera_obs=False,
-        control_freq=20,
-        horizon=MAX_EPISODE_LENGTH + 1,
-        ignore_done=False,
-        reward_shaping=True,
-        controller_configs=controller_config,
-        object_type="can",
-        single_object_mode=2 if single_object_mode else 0,
-    )
-
-    env = RobosuiteGymnasiumAdapter(
-        env_raw,
-        keys=['robot0_eef_pos', 'robot0_gripper_qpos', 'Can_pos']
-    )
-
-    env = QuietResetWrapper(env)
-    env = RelativePositionWrapper(env)
-    env = ActionTo4DoFWrapper(env)
-    env = TimeLimit(env, max_episode_steps=MAX_EPISODE_LENGTH)
-
-    return env
 
 
 def main():
@@ -77,7 +31,15 @@ def main():
     print(f"  Mode: {'GIF Generation' if GENERATE_GIF else 'Live Viewer'}")
     print(f"  Model: {model_path}")
 
-    env = DummyVecEnv([lambda: make_eval_env(SINGLE_OBJECT_MODE, generate_gif=GENERATE_GIF)])
+    env_builder = PandaEnvBuilder(
+        rank=0,
+        log_dir=None,
+        use_single_object=SINGLE_OBJECT_MODE,
+        is_training_env=False,
+        generate_gif=GENERATE_GIF
+    )
+
+    env = DummyVecEnv([env_builder])
 
     if os.path.exists(norm_path):
         print("Loading normalization statistics...")
