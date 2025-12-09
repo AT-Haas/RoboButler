@@ -22,8 +22,7 @@ Even with **sparse placing rewards** in Robosuite, **both PPO and SAC** consiste
 
 A working trajectory looks like this:
 
-> Example:  
-> `![panda_pickplace](phase1_atrifacts/media/pickplace_can_eval.gif)`
+![panda_pickplace](phase1_artifacts/media/pickplace_can_eval.gif)
 
 ---
 
@@ -31,8 +30,7 @@ A working trajectory looks like this:
 
 Here are some of my representative runs (TensorBoard export):
 
-> Example:  
-> `![learning_curves](phase1_atrifacts/media/learning_curves.png)`
+![learning_curves](phase1_artifacts/media/learning_curves.png)
 
 The curves clearly show:
 
@@ -135,7 +133,7 @@ cd RoboButler
 
 # 2. Create the virtual environment using Python 3.11
 # (Requires Python 3.11 to be installed and accessible)
-python -3.11 -m venv venv
+py -3.11 -m venv venv
 
 # 3. Activate the environment
 .\venv\Scripts\activate
@@ -163,6 +161,10 @@ pip install -r requirements.txt
 
 ## Usage
 
+Hint: On windows, the error `FileNotFoundError: Could not find module 'C:\Users\anton\miniconda3\envs\robo_butler\Lib\site-packages\robosuite\utils\mujoco.dll' (or one of its dependencies). Try using the full path with constructor syntax.` 
+might be thrown when trying to execute one of the scripts. This can be fixed by copying 
+`path-to-your-env\Lib\site-packages\mujoco\bin\mujoco.dll` to `path-to-your-env\Lib\site-packages\robosuite\utils\`.
+
 ### Training
 The training script utilizes `SubprocVecEnv` for parallel data collection.
 
@@ -188,7 +190,7 @@ This loads the saved model and normalization statistics from the `./out/models/`
 
 You can also specify a model and normalization path as well as generate a GIF instead of having a live viewer, e.g. like this to see the best SAC run so far:
 ```bash
-python evaluate.py --model_path ./phase1_artifacts/models/SAC_3_placing_fast_learning/SAC_3_model.zip  --normalization_path ./phase1_artifacts/models/SAC_3_placing_fast_learning/SAC_3_normalization.pkl  -generate_gif True
+python evaluate.py --model_path ./phase1_artifacts/models/SAC_3_placing_fast_learning/SAC_3_model.zip  --normalization_path ./phase1_artifacts/models/SAC_3_placing_fast_learning/SAC_3_normalization.pkl  --generate_gif True
 ```
 
 ## Current Project Status — *Phase 1 Complete*
@@ -209,7 +211,7 @@ These will move the project from a simple test project to an actually **research
 
 ### Model-Based RL
 - Explore trajectory optimization + learned dynamics
-- MBPO / MPC / diffusion policies
+- MBPO / MPC / PETS
 
 ### Generalization
 - BC for robust placement
