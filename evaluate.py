@@ -1,4 +1,8 @@
+import argparse
+import json
 import os
+import zipfile
+
 os.environ["MUJOCO_GL"] = "glfw"  # Set environment variable (seemingly ignored)
 
 from stable_baselines3 import SAC, PPO
@@ -16,51 +20,104 @@ from GifRecorderCallback import GifRecorderCallback
 from panda_env_builder import PandaEnvBuilder
 
 
+def load_model_auto(model_path, env=None):
+    # 1. Open the zip file to inspect metadata
+    try:
+        with zipfile.ZipFile(model_path, "r") as archive:
+            # "data" is the standard internal file name for SB3 parameters
+            if "data" not in archive.namelist():
+                print(f"Error: Could not find 'data' in {model_path}. Is this a valid SB3 model?")
+                return None
+
+            # 2. Read and decode the JSON data
+            with archive.open("data") as f:
+                data = json.loads(f.read().decode("utf-8"))
+    except Exception as e:
+        print(f"Error inspecting model file: {e}")
+        return None
+
+    # 3. Infer algorithm from specific unique keys
+    # SAC has 'tau', 'ent_coef', 'target_entropy'
+    # PPO has 'clip_range', 'n_epochs', 'gae_lambda'
+
+    if "tau" in data and "ent_coef" in data:
+        print(f"Detected algorithm: SAC")
+        return SAC.load(model_path, env=env)
+
+    elif "clip_range" in data and "n_epochs" in data:
+        print(f"Detected algorithm: PPO")
+        return PPO.load(model_path, env=env)
+
+    else:
+        print("Error: Could not automatically identify algorithm (SAC or PPO).")
+        print("Keys found:", list(data.keys())[:5], "...")
+        return None
 
 def main():
     print("=== Model Evaluation ===\n")
 
-    SINGLE_OBJECT_MODE = True
-    GENERATE_GIF = False
-    MODEL_TYPE = "PPO"
+    # Argument Parsing Logic
+    parser = argparse.ArgumentParser(description="Train a generic PickPlace agent.")
+    parser.add_argument(
+        "--use_single_object",
+        type=bool,
+        default=True,
+        help="Whether or not to use a single object (can) in the environment. Otherwise uses all 4 objects. Defaults to True."
+    )
+    parser.add_argument(
+        "--generate_gif",
+        type=bool,
+        default=False,
+        help="Whether or not a GIF should be created. Otherwise there is a live rendering. Defaults to False."
+    )
+    parser.add_argument(
+        "--model_path",
+        type=str,
+        default=f"./out/models/SAC_panda_pick_place.zip",
+        help="Path to the used model. Has to match the model_type."
+    )
+    parser.add_argument(
+        "--normalization_path",
+        type=str,
+        default=f"./out/models/SAC_vec_normalize.pkl",
+        help="Path to the normalization.pkl. Has to match the model_path (same training run)."
+    )
+    args = parser.parse_args()
 
-    model_path = f"./out/models/{MODEL_TYPE}_panda_pick_place"
-    norm_path = f"./out/models/{MODEL_TYPE}_vec_normalize.pkl"
+    USE_SINGLE_OBJECT = args.use_single_object
+    GENERATE_GIF = args.generate_gif
+    MODEL_PATH = args.model_path
+    NORM_PATH = args.normalization_path
 
     print(f"Configuration:")
     print(f"  Mode: {'GIF Generation' if GENERATE_GIF else 'Live Viewer'}")
-    print(f"  Model: {model_path}")
+    print(f"  Model: {MODEL_PATH}")
 
     env_builder = PandaEnvBuilder(
         rank=0,
         log_dir=None,
-        use_single_object=SINGLE_OBJECT_MODE,
+        use_single_object=USE_SINGLE_OBJECT,
         is_training_env=False,
         generate_gif=GENERATE_GIF
     )
 
     env = DummyVecEnv([env_builder])
 
-    if os.path.exists(norm_path):
+    if os.path.exists(NORM_PATH):
         print("Loading normalization statistics...")
-        env = VecNormalize.load(norm_path, env)
+        env = VecNormalize.load(NORM_PATH, env)
         env.training = False
         env.norm_reward = True
         print("Normalization loaded\n")
     else:
         print("WARNING: No normalization stats found!")
 
-    if not os.path.exists(model_path + ".zip"):
-        print(f"ERROR: Model not found at {model_path}.zip")
+    if not os.path.exists(MODEL_PATH):
+        print(f"ERROR: Model not found at {MODEL_PATH}")
         return
 
     print(f"Loading model...")
-    if MODEL_TYPE == "SAC":
-        model = SAC.load(model_path)
-    elif MODEL_TYPE == "PPO":
-        model = PPO.load(model_path)
-    else:
-        print(f"ERROR: Model type {MODEL_TYPE} not supported")
+    model = load_model_auto(model_path=MODEL_PATH, env=env)
     print("Model loaded\n")
 
     gif_callback = None

@@ -1,4 +1,5 @@
 #train.py
+import argparse
 import os
 os.environ["MUJOCO_GL"] = "glfw"
 
@@ -11,8 +12,25 @@ from panda_env_builder import PandaEnvBuilder
 def main():
     print("=== Training for Robosuite PickPlace ===\n")
 
-    USE_SINGLE_OBJECT = True
-    MODEL_TYPE = "SAC"
+    # Argument Parsing Logic
+    parser = argparse.ArgumentParser(description="Train a generic PickPlace agent.")
+    parser.add_argument(
+        "--model",
+        type=str,
+        default="SAC",
+        help="The algorithm to use for training (SAC or PPO). Defaults to SAC."
+    )
+    parser.add_argument(
+        "--use_single_object",
+        type=bool,
+        default=True,
+        help="Whether or not to use a single object (can) in the environment. Otherwise uses all 4 objects. Defaults to True."
+    )
+    args = parser.parse_args()
+
+    MODEL_TYPE = args.model.upper()  # Convert input to uppercase to allow 'sac', 'Sac', 'SAC', etc.
+    USE_SINGLE_OBJECT = args.use_single_object
+
     LOG_DIR = "./out/training_logs/"
     os.makedirs(LOG_DIR, exist_ok=True)
 
