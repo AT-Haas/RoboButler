@@ -1,4 +1,6 @@
 import argparse
+from contextlib import redirect_stderr
+from io import StringIO
 import json
 import logging
 import os
@@ -9,8 +11,19 @@ import numpy as np
 
 os.environ["MUJOCO_GL"] = "glfw"
 
+# Stable-Baselines3 probes optional legacy Gym and otherwise prints its
+# deprecation banner although this project uses Gymnasium.
+with redirect_stderr(StringIO()):
+    try:
+        __import__("gym")
+    except ImportError:
+        pass
+
 from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+
+from gif_recorder_callback import GifRecorderCallback
+from panda_env_builder import PandaEnvBuilder
 
 # robosuite may read the rendering backend before MUJOCO_GL takes effect.
 try:
@@ -19,9 +32,6 @@ try:
     binding_utils._MUJOCO_GL = "glfw"
 except ImportError:
     pass
-
-from gif_recorder_callback import GifRecorderCallback
-from panda_env_builder import PandaEnvBuilder
 
 
 DEFAULT_MODEL_PATH = Path(

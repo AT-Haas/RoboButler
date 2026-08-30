@@ -1,10 +1,21 @@
 import argparse
+from contextlib import redirect_stderr
+from io import StringIO
 import json
 import logging
 import os
 from pathlib import Path
 
 os.environ["MUJOCO_GL"] = "glfw"
+
+# Stable-Baselines3 probes the optional legacy Gym package during import. Gym
+# prints a deprecation banner even though this project exclusively uses
+# Gymnasium, so import that optional package once without the irrelevant banner.
+with redirect_stderr(StringIO()):
+    try:
+        __import__("gym")
+    except ImportError:
+        pass
 
 from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.utils import set_random_seed
@@ -33,16 +44,16 @@ def parse_args():
         help="Use only the can instead of all four PickPlace objects.",
     )
     parser.add_argument(
-        "--seed",
+        "--start-seed",
         type=int,
         default=0,
-        help="Base random seed (default: 0).",
+        help="First random seed to train (default: 0).",
     )
     parser.add_argument(
         "--num-seeds",
         type=int,
         default=1,
-        help="Number of consecutive seeds to train, starting at --seed (default: 1).",
+        help="Number of consecutive seeds to train, starting at --start-seed (default: 1).",
     )
     parser.add_argument(
         "--total-timesteps",
@@ -177,11 +188,11 @@ def main():
     logging.info(
         "Training %d seed(s): %s",
         args.num_seeds,
-        ", ".join(str(args.seed + i) for i in range(args.num_seeds)),
+        ", ".join(str(args.start_seed + i) for i in range(args.num_seeds)),
     )
 
     for seed_offset in range(args.num_seeds):
-        completed = train_seed(args, args.seed + seed_offset)
+        completed = train_seed(args, args.start_seed + seed_offset)
         if not completed:
             break
 

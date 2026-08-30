@@ -1,13 +1,19 @@
-from contextlib import contextmanager
-import sys
 import os
 import logging
 
 os.environ["MUJOCO_GL"] = "glfw"
 
-import gymnasium as gym
-import robosuite as suite
-from robosuite import load_composite_controller_config
+# robosuite reports missing optional packages for unrelated robot families at
+# import time. Suppress only those import-time notices; runtime warnings remain
+# enabled and visible.
+ROBOSUITE_LOGGER = logging.getLogger("robosuite_logs")
+ROBOSUITE_LOGGER.disabled = True
+try:
+    import robosuite as suite
+    from robosuite import load_composite_controller_config
+finally:
+    ROBOSUITE_LOGGER.disabled = False
+
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.utils import set_random_seed
 from gymnasium.wrappers import TimeLimit
@@ -19,6 +25,10 @@ from gymnasium_wrapper import (
 )
 
 MAX_EPISODE_LENGTH = 200
+
+# robosuite installs its own console handler. Prevent its records from also
+# propagating to the root handler configured by the training process.
+ROBOSUITE_LOGGER.propagate = False
 
 
 class PandaEnvBuilder:
@@ -55,42 +65,37 @@ class PandaEnvBuilder:
         if self.seed is not None:
             set_random_seed(self.seed)
 
-        # --- FIX: Configure logging for the child process ---
-        # When using SubprocVecEnv, this code runs in a separate process that
-        # does not inherit the logging config from train.py. We must set it again.
+        # SubprocVecEnv uses spawned child processes on Windows, so configure
+        # application logging in the first worker as well.
         if self.rank == 0:
             logging.basicConfig(
                 level=logging.INFO,
                 format='%(asctime)s - %(levelname)s - %(message)s',
                 datefmt='%Y-%m-%d %H:%M:%S',
-                force=True  # Force reconfiguration in this process
-            )
-        # ---------------------------------------------------
-
-        # This is the exact code from your previous _init function
-        with suppress_all_output():
-            controller_config = load_composite_controller_config(
-                controller="BASIC",
-                robot="Panda"
             )
 
-            has_renderer = not self.is_training_env and self.render and not self.generate_gif
-            has_offscreen_renderer = not self.is_training_env and self.generate_gif
-            ignore_done = self.is_training_env
-            env_raw = suite.make(
-                env_name="PickPlace",
-                robots="Panda",
-                has_renderer=has_renderer,
-                has_offscreen_renderer=has_offscreen_renderer,
-                use_camera_obs=False,
-                control_freq=20,
-                horizon=MAX_EPISODE_LENGTH + 1,
-                ignore_done=ignore_done,
-                reward_shaping=True,
-                controller_configs=controller_config,
-                object_type="can",
-                single_object_mode=2 if self.use_single_object else 0,
-            )
+        # Use the Panda-specific BASIC config. The generic BASIC config also
+        # contains controllers for a left arm, torso, head, base, and legs,
+        # which causes robosuite to warn on every controller reload.
+        controller_config = load_composite_controller_config(robot="Panda")
+
+        has_renderer = not self.is_training_env and self.render and not self.generate_gif
+        has_offscreen_renderer = not self.is_training_env and self.generate_gif
+        ignore_done = self.is_training_env
+        env_raw = suite.make(
+            env_name="PickPlace",
+            robots="Panda",
+            has_renderer=has_renderer,
+            has_offscreen_renderer=has_offscreen_renderer,
+            use_camera_obs=False,
+            control_freq=20,
+            horizon=MAX_EPISODE_LENGTH + 1,
+            ignore_done=ignore_done,
+            reward_shaping=True,
+            controller_configs=controller_config,
+            object_type="can",
+            single_object_mode=2 if self.use_single_object else 0,
+        )
 
         # Debug print (only first env)
         if self.rank == 0:
@@ -106,7 +111,6 @@ class PandaEnvBuilder:
             keys=['robot0_eef_pos', 'robot0_gripper_qpos', 'Can_pos', ]
         )
 
-        env = QuietResetWrapper(env)
         env = RelativePositionWrapper(env)
         env = ActionTo4DoFWrapper(env)
         env = TimeLimit(env, max_episode_steps=MAX_EPISODE_LENGTH)
@@ -114,38 +118,3 @@ class PandaEnvBuilder:
             env = Monitor(env, filename=f"{self.log_dir}/env_{self.rank}")
 
         return env
-
-class QuietResetWrapper(gym.Wrapper):
-    def reset(self, **kwargs):
-        with suppress_all_output():
-            return self.env.reset(**kwargs)
-
-
-@contextmanager
-def suppress_all_output():
-    """
-    To avoid annoying logs from robosuite controller like during reset():
-        [robosuite WARNING] The config has defined for the controller "left", but the robot does not have this component. Skipping, but make sure this is intended.Removing the controller config for left from self.part_controller_config. (robot.py:151)
-    To silence annoying Redirects system-level stdout (FD 1) and stderr (FD 2) to os.devnull.
-    This silences C-libraries, MuJoCo, and Python Logging.
-    """
-    try:
-        stdout_fd = sys.stdout.fileno()
-        stderr_fd = sys.stderr.fileno()
-        saved_stdout_fd = os.dup(stdout_fd)
-        saved_stderr_fd = os.dup(stderr_fd)
-    except (AttributeError, OSError):
-        # Some IDE consoles do not expose operating-system file descriptors.
-        yield
-        return
-
-    try:
-        with open(os.devnull, "w") as fnull:
-            os.dup2(fnull.fileno(), stdout_fd)
-            os.dup2(fnull.fileno(), stderr_fd)
-            yield
-    finally:
-        os.dup2(saved_stdout_fd, stdout_fd)
-        os.dup2(saved_stderr_fd, stderr_fd)
-        os.close(saved_stdout_fd)
-        os.close(saved_stderr_fd)

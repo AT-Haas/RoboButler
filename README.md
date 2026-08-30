@@ -129,20 +129,20 @@ that happens, copy
 Train one reproducible SAC run with seed 0:
 
 ```bash
-python train.py --model-type SAC --seed 0
+python train.py --model-type SAC --start-seed 0
 ```
 
 Train the same configuration with five consecutive seeds:
 
 ```bash
-python train.py --model-type SAC --seed 0 --num-seeds 5
+python train.py --model-type SAC --start-seed 0 --num-seeds 5
 ```
 
 Useful options include:
 
 ```text
 --model-type {SAC,PPO}
---seed 0
+--start-seed 0
 --num-seeds 5
 --total-timesteps 2000000
 --num-envs 2

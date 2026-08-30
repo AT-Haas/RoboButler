@@ -130,9 +130,9 @@ class RelativePositionWrapper(gym.ObservationWrapper):
                     pos = root_env.target_bin_placements[can_id]
                     # Ensure it's not the default [0,0,0] if initialized empty
                     if np.linalg.norm(pos) < 0.1:
-                        logging.warning(f"Bin location seems odd: bin_pos = {pos}")
+                        logging.warning("Bin location seems odd: bin_pos = %s", pos)
                     self.cached_bin_pos = pos
-                    logging.info(f"Bin location found in root_env: {pos}")
+                    logging.debug("Bin location found in root_env: %s", pos)
                     return pos
             except Exception:
                 # Fallthrough to Strategy B
@@ -147,7 +147,7 @@ class RelativePositionWrapper(gym.ObservationWrapper):
                 bin_body_id = root_env.sim.model.body_name2id("bin3")
                 pos = root_env.sim.data.body_xpos[bin_body_id]
                 self.cached_bin_pos = np.array(pos)
-                logging.info(f"Bin location found in MUJOCO simulation model: {pos}")
+                logging.debug("Bin location found in MuJoCo simulation model: %s", pos)
                 return self.cached_bin_pos
             except Exception:
                 pass
@@ -160,7 +160,7 @@ class RelativePositionWrapper(gym.ObservationWrapper):
         # logging.debug(f"Root env type: {type(root_env)}")
         # logging.debug(f"Root env attributes: {dir(root_env)}")
 
-        logging.warning(f"Could not find dynamic bin pos. Using default: {default_can_bin}")
+        logging.warning("Could not find dynamic bin pos. Using default: %s", default_can_bin)
         self.cached_bin_pos = default_can_bin
         return default_can_bin
 
