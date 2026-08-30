@@ -9,6 +9,7 @@ import gymnasium as gym
 import robosuite as suite
 from robosuite import load_composite_controller_config
 from stable_baselines3.common.monitor import Monitor
+from stable_baselines3.common.utils import set_random_seed
 from gymnasium.wrappers import TimeLimit
 
 from gymnasium_wrapper import (
@@ -21,7 +22,16 @@ MAX_EPISODE_LENGTH = 200
 
 
 class PandaEnvBuilder:
-    def __init__(self, rank: int, log_dir: str | None, use_single_object: bool, is_training_env: bool, generate_gif: bool = False):
+    def __init__(
+        self,
+        rank: int,
+        log_dir: str | None,
+        use_single_object: bool,
+        is_training_env: bool,
+        generate_gif: bool = False,
+        render: bool = False,
+        seed: int | None = None,
+    ):
         """
         Creates panda environment builder with wrappers.
         Args:
@@ -30,14 +40,21 @@ class PandaEnvBuilder:
             use_single_object: If True, only spawn can (no bread/cereal/milk)
             is_training_env: If True, training env (no renderer)
             generate_gif: If True, generate gif (only available for evaluation env)
+            render: If True, open the interactive viewer during evaluation
+            seed: Seed for this environment process
         """
         self.rank = rank
         self.log_dir = log_dir
         self.use_single_object = use_single_object
         self.is_training_env = is_training_env
         self.generate_gif = generate_gif
+        self.render = render
+        self.seed = seed
 
     def __call__(self):
+        if self.seed is not None:
+            set_random_seed(self.seed)
+
         # --- FIX: Configure logging for the child process ---
         # When using SubprocVecEnv, this code runs in a separate process that
         # does not inherit the logging config from train.py. We must set it again.
@@ -57,8 +74,8 @@ class PandaEnvBuilder:
                 robot="Panda"
             )
 
-            has_renderer = not self.is_training_env and not self.generate_gif  # only use live renderer when it is an evaluation run and no GIF should be generated
-            has_offscreen_renderer = not self.is_training_env and self.generate_gif  # only use offscreen_renderer if it is an evaluation run and a GIF should be created
+            has_renderer = not self.is_training_env and self.render and not self.generate_gif
+            has_offscreen_renderer = not self.is_training_env and self.generate_gif
             ignore_done = self.is_training_env
             env_raw = suite.make(
                 env_name="PickPlace",
@@ -112,32 +129,23 @@ def suppress_all_output():
     To silence annoying Redirects system-level stdout (FD 1) and stderr (FD 2) to os.devnull.
     This silences C-libraries, MuJoCo, and Python Logging.
     """
-    # Open the null device (platform agnostic)
-    with open(os.devnull, 'w') as fnull:
-        # Save the original file descriptors
-        try:
-            # Get the file descriptors for stdout and stderr
-            stdout_fd = sys.stdout.fileno()
-            stderr_fd = sys.stderr.fileno()
+    try:
+        stdout_fd = sys.stdout.fileno()
+        stderr_fd = sys.stderr.fileno()
+        saved_stdout_fd = os.dup(stdout_fd)
+        saved_stderr_fd = os.dup(stderr_fd)
+    except (AttributeError, OSError):
+        # Some IDE consoles do not expose operating-system file descriptors.
+        yield
+        return
 
-            # Duplicate the original FDs so we can restore them later
-            saved_stdout_fd = os.dup(stdout_fd)
-            saved_stderr_fd = os.dup(stderr_fd)
-
-            try:
-                # Redirect stdout and stderr to the null device
-                os.dup2(fnull.fileno(), stdout_fd)
-                os.dup2(fnull.fileno(), stderr_fd)
-                yield
-            finally:
-                # Restore the original file descriptors
-                os.dup2(saved_stdout_fd, stdout_fd)
-                os.dup2(saved_stderr_fd, stderr_fd)
-
-                # Close the duplicates
-                os.close(saved_stdout_fd)
-                os.close(saved_stderr_fd)
-        except Exception:
-            # Fallback for environments where access to FDs is restricted
-            # (e.g., some IDE consoles or Jupyter Notebooks)
+    try:
+        with open(os.devnull, "w") as fnull:
+            os.dup2(fnull.fileno(), stdout_fd)
+            os.dup2(fnull.fileno(), stderr_fd)
             yield
+    finally:
+        os.dup2(saved_stdout_fd, stdout_fd)
+        os.dup2(saved_stderr_fd, stderr_fd)
+        os.close(saved_stdout_fd)
+        os.close(saved_stderr_fd)

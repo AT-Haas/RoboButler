@@ -17,14 +17,17 @@ class GifRecorderCallback(BaseCallback):
             return False
 
         try:
-            # Drill down to find the simulator
-            robosuite_env = self.eval_env.envs[0].unwrapped.env
+            # Drill through VecNormalize / DummyVecEnv to the simulator.
+            vec_env = self.eval_env
+            while hasattr(vec_env, "venv"):
+                vec_env = vec_env.venv
+            robosuite_env = vec_env.envs[0].unwrapped.env
             sim = robosuite_env.sim
         except AttributeError:
             return True
 
         # Render frame
-        frame = sim.render(height=512, width=512, camera_name="frontview")
+        frame = sim.render(height=384, width=384, camera_name="frontview")
         frame = np.flipud(frame)
         self.frames.append(frame)
         return True

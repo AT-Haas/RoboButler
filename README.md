@@ -1,232 +1,249 @@
-# Robosuite PickPlace RL – Phase 1
+# RoboButler: State-Based Pick-and-Place with PPO and SAC
 
-This repository contains my first reinforcement learning experiments in **robotic manipulation** using **Robosuite** and **Stable-Baselines3**.  
-The goal: Train a **Franka Panda** robot to **pick up a can** and **place it into the correct bin** using *model-free RL*.
+RoboButler is an exploratory reinforcement-learning implementation project for
+robotic manipulation with [robosuite](https://robosuite.ai/) and
+[Stable-Baselines3](https://stable-baselines3.readthedocs.io/). It trains a
+Franka Panda robot to pick up a can and place it in the correct bin.
 
----
+The project focuses on building and evaluating a complete RL pipeline rather
+than proposing a novel learning algorithm. It includes custom Gymnasium
+wrappers, parallel training, reproducible multi-seed runs, saved artifacts, and
+quantitative evaluation.
 
-## Task Overview
+## Task setup
 
-- Environment: `PickPlace` from Robosuite
+- Environment: robosuite `PickPlace`
 - Robot: Franka Panda
-- Observation: End-effector position, gripper state, object pose + engineered relative features
-- Action space: 4-DoF (x, y, z + gripper) via action wrapper
-- Vectorized training with `SubprocVecEnv` + `VecNormalize`
+- Observation: end-effector position, gripper state, object pose, and engineered relative features
+- Action space: 4-DoF translation and gripper command
+- Algorithms: PPO and SAC
+- Training: `SubprocVecEnv` with observation and reward normalization
+- Reward: robosuite's shaped reward (`reward_shaping=True`)
 
----
+## Example trajectory
 
-## Training Result
+One of the SAC training runs learned a successful pick-and-place trajectory:
 
-Even with **sparse placing rewards** in Robosuite, **both PPO and SAC** consistently learn the **lifting phase**.  
-**Placing** remains the main challenge: agents often just lift the can without successful placement.
+![Franka Panda pick-and-place trajectory](phase1_artifacts/media/pickplace_can_eval.gif)
 
-A working trajectory looks like this:
+## Exploratory training results
 
-![panda_pickplace](phase1_artifacts/media/pickplace_can_eval.gif)
+Both PPO and SAC reliably acquired partial behaviors such as grasping or
+lifting in the exploratory runs. Full placement was considerably less stable.
+Two of seven SAC training attempts with different configurations produced
+placement behavior; this is an exploratory observation, not a statistically
+estimated success rate.
 
----
+![Exploratory PPO and SAC learning curves](phase1_artifacts/media/learning_curves.png)
 
-## Learning Curves
+The plotted curves are representative single runs with different experimental
+configurations. They do not include confidence intervals and should not be
+interpreted as a general performance comparison between PPO and SAC.
 
-Here are some of my representative runs (TensorBoard export):
+| Run   | Observed behavior | Exploratory outcome |
+|-------|-------------------|---------------------|
+| SAC 1 | Lifting           | Did not learn placement |
+| SAC 2 | Lift and place    | Placement emerged after roughly 800k steps |
+| SAC 3 | Lift and place    | Placement emerged earlier, but remained seed-sensitive |
+| PPO 1 | Grasping          | Repeatedly pushed the can into the table |
+| PPO 2 | Lifting           | Stable partial behavior, no placement |
 
-![learning_curves](phase1_artifacts/media/learning_curves.png)
+The original robosuite study also reports that SAC makes only slow progress in
+long-horizon tasks such as PickPlace:
 
-The curves clearly show:
+> “The SAC algorithm is able to solve three of the nine environments, including
+> Block Lifting, Door Opening, and Two Arm Peg-in-Hole, while making slow
+> progress in the other environments, which requires intelligent exploration
+> in longer task horizons.”
 
-- PPO learns very fast at the beginning, but tends to **plateau** after learning to lift
-- SAC learns slower, but learns to place **unstably and inconsistently**
-- After carefully tuning entropy, batch sizes, and observation space, SAC **rarely** learns placement  
-  → *2 out of 7 successful full-task runs so far*
+Yu et al., 2020,
+[“robosuite: A Modular Simulation Framework and Benchmark for Robot Learning”](https://arxiv.org/abs/2009.12293)
 
-| Algorithm | Behaviour     | Outcome                                                              |
-|-----------|---------------|----------------------------------------------------------------------|
-| SAC 1     | Only lifting  | Sparse placing reward -> not learned placing                         |
-| SAC 2     | Lift + Place  | Successful learning (after ~800k steps -> pretty slow)               |
-| SAC 3     | Lift + Place  | Successful learning and quite fast                                   |
-| PPO 1     | Only grasping | Grasps can but then keeps pushing into the ground instead of lifting |
-| PPO 2     | Only lifting  | Stable but weaker asymptotic performance                             |
+The results in this repository show that SAC can occasionally reach placement
+under the simplified state and action representation. A systematic multi-seed
+evaluation is required before drawing broader conclusions.
 
----
+## Wrapper stack
 
-## Key Insight
+### `RobosuiteGymnasiumAdapter`
 
-The **original Robosuite paper** reports that **SAC could not solve PickPlace** reliably:
+Converts the robosuite API into a Gymnasium environment, selects state keys,
+flattens observations, and exposes task success in the episode information.
 
-> *“The SAC algorithm is able to solve three of the nine environments, including Block Lifting, Door Opening, and Two Arm Peg-inHole, while making slow progress in the other environments, which requires
-intelligent exploration in longer task horizons.”*  
-> From: *“Robosuite: A Modular Simulation Framework for Robot Learning”*  
-> Yu et al., 2020 — https://arxiv.org/abs/2009.12293
+### `RelativePositionWrapper`
 
-So the difficulty I observe is **expected** and discovering a working solution through parameter tuning is some notable progress.
+Adds task-relevant geometric features to the observation:
 
----
-## Architecture & Wrapper Stack
+- end-effector-to-object vector and distance;
+- object-to-target-bin vector and distance.
 
-The core contribution of this project is a clean, modular wrapper stack that transforms raw MuJoCo data into a learnable MDP.
+These are observation features for the actor and critic; they do not add a new
+reward term. The target-bin position is read from simulator state, so the setup
+is state-based and uses privileged geometric information unavailable to a
+vision-only real-world agent.
 
-### 1. Adapter Layer (RobosuiteGymnasiumAdapter)
-Converts the proprietary Robosuite dictionary structure into a standard **Gymnasium API**.
-- Filters observation keys to focus on proprioception and object states.
-- Flattens complex nested arrays into standard `spaces.Box` and `spaces.Dict`.
+### `ActionTo4DoFWrapper`
 
-### 2. Feature Engineering Layer (RelativePositionWrapper)
-To mitigate the impact of the sparse placement reward and aid the Critic in value estimation, this layer computes explicit relational features:
-- **Vector Differences:** `eef_to_object`, `object_to_bin`.
-- **Scalar Distances:** Euclidean norms of the above vectors (crucial for dense reward signals).
-- **Ground Truth Extraction:** Dynamically queries the MuJoCo physics engine to locate the target bin.
-
-### 3. Action Space Simplification (ActionTo4DoFWrapper)
-Reduces the dimensionality of the problem to accelerate convergence:
-- **Input:** 7-DoF (x, y, z, roll, pitch, yaw, gripper).
-- **Mapped To:** 4-DoF (x, y, z, gripper).
-- **Logic:** Orientation is locked to a top-down grasp approach, reducing the search space for the policy significantly.
-
-## Project structure
-
-```yaml
-├── train.py # Main training script (SAC/PPO + VecEnv)
-├── gymnasium_wrapper.py # Adapter + feature + action wrappers
-├── evaluate.py # Script to visualize learned policy
-├── panda_env_builder.py # Contains class to create the panda robosuite environment
-├── plot_learning_curve.py # Plot the learning curve (avg. reward over steps) from exported Tensorboard csv files
-├── out/
-│ ├── media/ # Contains some outputted media (gifs, graphs, ...)
-│ ├── models/ # Contains outputted models and normalizations
-│ │ ├── PPO_panda_pick_place.zip # Saved PPO model (default path)
-│ │ ├── PPO_vec_normalize.pkl # Saved normalization statistics (default path)
-│ │ ├── SAC_panda_pick_place.zip # Saved SAC model (default path)
-│ │ └── SAC_vec_normalize.pkl # Saved normalization statistics (default path)
-│ ├── training_logs/ # Monitor logs for each env
-│ └── panda_tensorboard/ # TensorBoard logs
-├── phase1_artifacts/
-│ ├── media/ # Contains some meaningful media (gifs, graphs, ...) for phase 1
-│ └── models/ # Contains some of the most important models and normalizations of phase 1
-├── README.md
-└── LICENSE
-```
+Maps translation plus a gripper command to robosuite's 7-dimensional action.
+End-effector rotation is fixed to a top-down orientation, which reduces the
+exploration problem but also limits the range of possible grasps.
 
 ## Installation
 
-### Using conda (recommended)
+Python 3.11 is recommended.
+
+### Conda
 
 ```bash
-# 1. Clone the repository
 git clone https://github.com/AT-Haas/RoboButler.git
 cd RoboButler
-
-# 2. Create the environment from environment.yml
-# We use -n to force the name "robo_butler" regardless of what is in the yaml
 conda env create -f environment.yml -n robo_butler
-
-# 3. Activate the environment
 conda activate robo_butler
 ```
 
-### Using pip
+### `venv` and pip
 
 Windows:
-```bash
-# 1. Clone the repository
-git clone https://github.com/AT-Haas/RoboButler.git
-cd RoboButler
 
-# 2. Create the virtual environment using Python 3.11
-# (Requires Python 3.11 to be installed and accessible)
+```powershell
 py -3.11 -m venv venv
-
-# 3. Activate the environment
 .\venv\Scripts\activate
-
-# 4. Install dependencies
 pip install -r requirements.txt
 ```
 
-Linux/Mac:
-```bash
-# 1. Clone the repository
-git clone https://github.com/AT-Haas/RoboButler.git
-cd RoboButler
+Linux/macOS:
 
-# 2. Create the virtual environment using Python 3.11
-# (Requires python3.11 to be installed on your system)
+```bash
 python3.11 -m venv venv
-
-# 3. Activate the environment
 source venv/bin/activate
-
-# 4. Install dependencies
 pip install -r requirements.txt
 ```
 
-## Usage
+On some Windows installations, robosuite may fail to locate `mujoco.dll`. If
+that happens, copy
+`<environment>/Lib/site-packages/mujoco/bin/mujoco.dll` to
+`<environment>/Lib/site-packages/robosuite/utils/`.
 
-Hint: On windows, the error `FileNotFoundError: Could not find module 'C:\Users\anton\miniconda3\envs\robo_butler\Lib\site-packages\robosuite\utils\mujoco.dll' (or one of its dependencies). Try using the full path with constructor syntax.` 
-might be thrown when trying to execute one of the scripts. This can be fixed by copying 
-`path-to-your-env\Lib\site-packages\mujoco\bin\mujoco.dll` to `path-to-your-env\Lib\site-packages\robosuite\utils\`.
+## Training
 
-### Training
-The training script utilizes `SubprocVecEnv` for parallel data collection.
-
-For using SAC:
-```bash
-python train.py
-```
-
-You can also specify the algorithm:
-```bash
-python train.py --model_type PPO
-```
-
-*Configuration such as MAX_EPISODE_LENGTH, num_envs, and hyperparameters can be modified directly in train.py.*
-
-### Evaluation
-To visualize the trained agent and render the environment:
+Train one reproducible SAC run with seed 0:
 
 ```bash
-python evaluate.py
+python train.py --model-type SAC --seed 0
 ```
-This loads the saved model and normalization statistics from the `./out/models/` directory (default SAC) and runs a deterministic evaluation loop.
 
-You can also specify a model and normalization path as well as generate a GIF instead of having a live viewer, e.g. like this to see the best SAC run so far:
+Train the same configuration with five consecutive seeds:
+
 ```bash
-python evaluate.py --model_path ./phase1_artifacts/models/SAC_3_placing_fast_learning/SAC_3_model.zip  --normalization_path ./phase1_artifacts/models/SAC_3_placing_fast_learning/SAC_3_normalization.pkl  --generate_gif True
+python train.py --model-type SAC --seed 0 --num-seeds 5
 ```
 
-## Current Project Status — *Phase 1 Complete*
+Useful options include:
 
-| Skill                                   |      Status      |
-|-----------------------------------------|:----------------:|
-| RL pipeline working end-to-end          |        ✅         |
-| Learned **grasping** reliably           |        ✅         |
-| Learned **lifting** reliably (only SAC) |       (✅)        |
-| Learned **placing** occasionally        | 🟡 inconsistent  |
-| Only proprioception observations        | ⚠️ no vision yet |
+```text
+--model-type {SAC,PPO}
+--seed 0
+--num-seeds 5
+--total-timesteps 2000000
+--num-envs 2
+--use-single-object / --no-use-single-object
+--output-dir out/runs
+```
 
----
+Each seed is stored separately:
 
-## Phase 2 — Planned Extensions
+```text
+out/runs/sac_seed_0/
+├── config.json
+├── model.zip
+├── vec_normalize.pkl
+├── monitor/
+└── tensorboard/
+```
 
-These will move the project from a simple test project to an actually **research-relevant** robotics learning:
+The seed controls Python, NumPy, PyTorch, Stable-Baselines3, and the individual
+environment processes. Exact bitwise reproducibility can still depend on the
+MuJoCo, PyTorch, operating-system, and hardware versions.
 
-### Model-Based RL
-- Explore trajectory optimization + learned dynamics
-- MBPO / MPC / PETS
+## Quantitative evaluation
 
-### Generalization
-- BC for robust placement
-- Domain randomization (textures, lighting, object shapes)
-- Multi-object: cereal, milk, bread → distractors
+The default command evaluates the included best exploratory SAC checkpoint for
+100 episodes with a separate evaluation seed:
 
-### Observation Space
-- Add camera observations (RGB-D / wrist cam)
-- Add touch / tactile sensor observations
+```bash
+python evaluate.py --num-episodes 100 --seed 10000
+```
 
-### Skill Structure
-- Staged policies (grasp → transport → place)
-- Success-based reward shaping or hindsight relabeling
+It reports and saves:
 
-### Quite advanced (ultimate goal)
-- Advanced SOTA MBRL (like DreamerV3, Drama, ...)
-- Meta RL (like VariBAD, Hypernetworks in RL, PACOH-RL, ...)
-- VLAs (like RT-1, RT-2, OpenVLA, ThinkACt, ...)
+- task success count and success rate;
+- mean and standard deviation of unnormalized episode returns;
+- per-episode returns and success flags.
+
+Metrics are written to `out/evaluation_metrics.json`. To evaluate a newly
+trained seed:
+
+```bash
+python evaluate.py \
+  --model-path out/runs/sac_seed_0/model.zip \
+  --normalization-path out/runs/sac_seed_0/vec_normalize.pkl \
+  --num-episodes 100 \
+  --seed 10000
+```
+
+Generate a GIF of the first episode:
+
+```bash
+python evaluate.py --generate-gif --num-episodes 1
+```
+
+Open the interactive viewer:
+
+```bash
+python evaluate.py --render --num-episodes 5
+```
+
+## Tests
+
+The lightweight wrapper tests do not start MuJoCo:
+
+```bash
+pytest -q
+```
+
+## Repository structure
+
+```text
+├── train.py                    # Multi-seed PPO/SAC training
+├── evaluate.py                 # Quantitative evaluation and visualization
+├── gymnasium_wrapper.py        # Observation, API, and action wrappers
+├── panda_env_builder.py        # robosuite environment construction
+├── gif_recorder_callback.py    # Evaluation GIF recording
+├── plot_learning_curve.py      # Exploratory learning-curve plotting
+├── tests/                      # Lightweight wrapper tests
+├── phase1_artifacts/
+│   ├── media/                  # Representative GIF and learning curves
+│   └── models/                 # Selected checkpoints and normalization data
+├── environment.yml
+├── requirements.txt
+└── LICENSE
+```
+
+## Limitations and focused next steps
+
+Current limitations include state-only observations, privileged target
+geometry, fixed end-effector orientation, shaped rewards, and limited
+multi-seed evidence for the stored Phase-1 runs.
+
+The most useful next steps are:
+
+1. run identical configurations over at least three to five seeds and report
+   success-rate confidence intervals;
+2. compare the engineered state representation against an ablation without
+   relative features;
+3. investigate goal-conditioned learning or offline imitation data before
+   increasing observation complexity with vision.
+
+## License
+
+This project is licensed under the MIT License.

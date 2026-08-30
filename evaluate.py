@@ -1,18 +1,21 @@
 import argparse
 import json
+import logging
 import os
 import zipfile
-import logging
+from pathlib import Path
 
-os.environ["MUJOCO_GL"] = "glfw"  # Set environment variable (seemingly ignored)
+import numpy as np
 
-from stable_baselines3 import SAC, PPO
+os.environ["MUJOCO_GL"] = "glfw"
+
+from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
-# Monkey patch robosuite since MUJOCO_GL not set correctly
+# robosuite may read the rendering backend before MUJOCO_GL takes effect.
 try:
     from robosuite.utils import binding_utils
-    # logging.debug(f"DEBUG: Overwriting binding_utils._MUJOCO_GL (was {getattr(binding_utils, '_MUJOCO_GL', 'unknown')}) to 'glfw'")
+
     binding_utils._MUJOCO_GL = "glfw"
 except ImportError:
     pass
@@ -21,168 +24,223 @@ from gif_recorder_callback import GifRecorderCallback
 from panda_env_builder import PandaEnvBuilder
 
 
+DEFAULT_MODEL_PATH = Path(
+    "phase1_artifacts/models/SAC_3_placing_fast_learning/SAC_3_model.zip"
+)
+DEFAULT_NORMALIZATION_PATH = Path(
+    "phase1_artifacts/models/SAC_3_placing_fast_learning/"
+    "SAC_3_normalization.pkl"
+)
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Evaluate a trained robosuite PickPlace agent."
+    )
+    parser.add_argument(
+        "--use-single-object",
+        "--use_single_object",
+        dest="use_single_object",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Use only the can instead of all four PickPlace objects.",
+    )
+    parser.add_argument(
+        "--render",
+        action="store_true",
+        help="Open the interactive viewer during evaluation.",
+    )
+    parser.add_argument(
+        "--generate-gif",
+        "--generate_gif",
+        dest="generate_gif",
+        action="store_true",
+        help="Save the first evaluation episode as a GIF.",
+    )
+    parser.add_argument(
+        "--model-path",
+        "--model_path",
+        dest="model_path",
+        type=Path,
+        default=DEFAULT_MODEL_PATH,
+        help="Path to an SAC or PPO model archive.",
+    )
+    parser.add_argument(
+        "--normalization-path",
+        "--normalization_path",
+        dest="normalization_path",
+        type=Path,
+        default=DEFAULT_NORMALIZATION_PATH,
+        help="Path to the VecNormalize statistics paired with the model.",
+    )
+    parser.add_argument(
+        "--num-episodes",
+        type=int,
+        default=100,
+        help="Number of evaluation episodes (default: 100).",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=10_000,
+        help="Evaluation seed (default: 10000).",
+    )
+    parser.add_argument(
+        "--stochastic",
+        action="store_true",
+        help="Sample actions instead of using deterministic policy output.",
+    )
+    parser.add_argument(
+        "--metrics-path",
+        type=Path,
+        default=Path("out/evaluation_metrics.json"),
+        help="Where to save the JSON evaluation summary.",
+    )
+
+    args = parser.parse_args()
+    if args.num_episodes < 1:
+        parser.error("--num-episodes must be at least 1")
+    if args.render and args.generate_gif:
+        parser.error("--render and --generate-gif cannot be used together")
+    return args
+
+
 def load_model_auto(model_path, env=None):
-    # 1. Open the zip file to inspect metadata
     try:
         with zipfile.ZipFile(model_path, "r") as archive:
-            # "data" is the standard internal file name for SB3 parameters
             if "data" not in archive.namelist():
-                logging.error(f"Could not find 'data' in {model_path}. Is this a valid SB3 model?")
-                return None
-
-            # 2. Read and decode the JSON data
-            with archive.open("data") as f:
-                data = json.loads(f.read().decode("utf-8"))
-    except Exception as e:
-        logging.error(f"Error inspecting model file: {e}")
-        return None
-
-    # 3. Infer algorithm from specific unique keys
-    # SAC has 'tau', 'ent_coef', 'target_entropy'
-    # PPO has 'clip_range', 'n_epochs', 'gae_lambda'
+                raise ValueError(f"{model_path} is not a valid Stable-Baselines3 model")
+            with archive.open("data") as model_metadata:
+                data = json.loads(model_metadata.read().decode("utf-8"))
+    except (OSError, ValueError, zipfile.BadZipFile) as error:
+        raise ValueError(f"Could not inspect model file: {error}") from error
 
     if "tau" in data and "ent_coef" in data:
-        logging.info(f"Detected algorithm: SAC")
+        logging.info("Detected algorithm: SAC")
         return SAC.load(model_path, env=env)
-
-    elif "clip_range" in data and "n_epochs" in data:
-        logging.info(f"Detected algorithm: PPO")
+    if "clip_range" in data and "n_epochs" in data:
+        logging.info("Detected algorithm: PPO")
         return PPO.load(model_path, env=env)
 
-    else:
-        logging.error("Could not automatically identify algorithm (SAC or PPO).")
-        logging.error(f"Keys found: {list(data.keys())[:5]} ...")
-        return None
+    raise ValueError("Could not identify the model as SAC or PPO")
 
-def main():
-    # Setup logging
-    logging.basicConfig(
-        level=logging.INFO,
-        format='%(asctime)s - %(levelname)s - %(message)s',
-        datefmt='%Y-%m-%d %H:%M:%S'
-    )
 
-    logging.info("=== Model Evaluation ===")
-
-    # Argument Parsing Logic
-    parser = argparse.ArgumentParser(description="Train a generic PickPlace agent.")
-    parser.add_argument(
-        "--use_single_object",
-        type=bool,
-        default=True,
-        help="Whether or not to use a single object (can) in the environment. Otherwise uses all 4 objects. Defaults to True."
-    )
-    parser.add_argument(
-        "--generate_gif",
-        type=bool,
-        default=False,
-        help="Whether or not a GIF should be created. Otherwise there is a live rendering. Defaults to False."
-    )
-    parser.add_argument(
-        "--model_path",
-        type=str,
-        default=f"./out/models/SAC_panda_pick_place.zip",
-        help="Path to the used model. Has to match the model_type."
-    )
-    parser.add_argument(
-        "--normalization_path",
-        type=str,
-        default=f"./out/models/SAC_vec_normalize.pkl",
-        help="Path to the normalization.pkl. Has to match the model_path (same training run)."
-    )
-    args = parser.parse_args()
-
-    USE_SINGLE_OBJECT = args.use_single_object
-    GENERATE_GIF = args.generate_gif
-    MODEL_PATH = args.model_path
-    NORM_PATH = args.normalization_path
-
-    logging.info(f"Configuration:")
-    logging.info(f"  Mode: {'GIF Generation' if GENERATE_GIF else 'Live Viewer'}")
-    logging.info(f"  Model: {MODEL_PATH}")
+def evaluate(args):
+    if not args.model_path.exists():
+        raise FileNotFoundError(f"Model not found: {args.model_path}")
+    if not args.normalization_path.exists():
+        raise FileNotFoundError(
+            f"Normalization statistics not found: {args.normalization_path}"
+        )
 
     env_builder = PandaEnvBuilder(
         rank=0,
         log_dir=None,
-        use_single_object=USE_SINGLE_OBJECT,
+        use_single_object=args.use_single_object,
         is_training_env=False,
-        generate_gif=GENERATE_GIF
+        generate_gif=args.generate_gif,
+        render=args.render,
+        seed=args.seed,
     )
-
     env = DummyVecEnv([env_builder])
+    env = VecNormalize.load(str(args.normalization_path), env)
+    env.training = False
+    # Report rewards in the original environment scale.
+    env.norm_reward = False
+    env.seed(args.seed)
 
-    if os.path.exists(NORM_PATH):
-        logging.info("Loading normalization statistics...")
-        env = VecNormalize.load(NORM_PATH, env)
-        env.training = False
-        env.norm_reward = True
-        logging.info("Normalization loaded")
-    else:
-        logging.warning("No normalization stats found!")
+    model = load_model_auto(str(args.model_path), env=env)
+    gif_recorder = GifRecorderCallback() if args.generate_gif else None
+    if gif_recorder is not None:
+        gif_recorder.eval_env = env
+        gif_recorder.model = model
 
-    if not os.path.exists(MODEL_PATH):
-        logging.error(f"Model not found at {MODEL_PATH}")
-        return
-
-    logging.info(f"Loading model...")
-    model = load_model_auto(model_path=MODEL_PATH, env=env)
-    logging.info("Model loaded")
-
-    gif_callback = None
-    if GENERATE_GIF:
-        gif_callback = GifRecorderCallback()
-        gif_callback.eval_env = env
-        gif_callback.model = model
-
-    logging.info("Starting evaluation...")
-    logging.info("Press Ctrl+C to stop")
-    logging.info("-" * 50)
-
+    episode_returns = []
+    episode_successes = []
+    current_return = 0.0
+    current_success = False
+    completed_episodes = 0
     obs = env.reset()
-    episode_num = 1
-    total_reward = 0
-    step_count = 0
 
     try:
-        while True:
-            action, _ = model.predict(obs, deterministic=True)
+        while completed_episodes < args.num_episodes:
+            action, _ = model.predict(obs, deterministic=not args.stochastic)
             obs, reward, done, info = env.step(action)
-            total_reward += reward[0]
-            step_count += 1
+            current_return += float(reward[0])
+            current_success = current_success or bool(info[0].get("success", False))
 
-            if GENERATE_GIF:
-                # Calls BaseCallback.on_step() -> _on_step()
-                gif_callback.on_step()
-            else:
+            if gif_recorder is not None and completed_episodes == 0:
+                gif_recorder.on_step()
+            elif args.render:
                 env.render()
 
-            if done[0]:
-                logging.info(f"Episode {episode_num} finished:")
-                logging.info(f"  Steps: {step_count}")
-                logging.info(f"  Total reward: {total_reward:.2f}")
+            if not done[0]:
+                continue
 
-                if 'success' in info[0]:
-                    success = info[0]['success']
-                    logging.info(f"  Success: {success}")
+            episode_returns.append(current_return)
+            episode_successes.append(current_success)
+            completed_episodes += 1
 
-                if GENERATE_GIF:
-                    gif_callback.save_gif(filename_prefix="pickplace_can_eval")
+            if gif_recorder is not None and completed_episodes == 1:
+                gif_recorder.save_gif(filename_prefix="pickplace_can_eval")
 
-                logging.info("-" * 50)
-
-                episode_num += 1
-                total_reward = 0
-                step_count = 0
-
-                if GENERATE_GIF and episode_num > 1:
-                    logging.info("GIF limit reached (1 episode). Exiting.")
-                    break
-
-    except KeyboardInterrupt:
-        logging.info("\nEvaluation stopped by user.")
-        if GENERATE_GIF:
-            gif_callback.save_gif(filename_prefix="interrupted_run")
+            logging.info(
+                "Episode %d/%d: return=%.2f, success=%s",
+                completed_episodes,
+                args.num_episodes,
+                current_return,
+                current_success,
+            )
+            current_return = 0.0
+            current_success = False
+    finally:
         env.close()
+
+    summary = {
+        "model_path": str(args.model_path),
+        "normalization_path": str(args.normalization_path),
+        "seed": args.seed,
+        "deterministic": not args.stochastic,
+        "num_episodes": args.num_episodes,
+        "success_count": int(sum(episode_successes)),
+        "success_rate": float(np.mean(episode_successes)),
+        "mean_return": float(np.mean(episode_returns)),
+        "std_return": float(np.std(episode_returns)),
+        "episode_returns": episode_returns,
+        "episode_successes": episode_successes,
+    }
+
+    args.metrics_path.parent.mkdir(parents=True, exist_ok=True)
+    with args.metrics_path.open("w", encoding="utf-8") as metrics_file:
+        json.dump(summary, metrics_file, indent=2)
+
+    logging.info("=== Evaluation summary ===")
+    logging.info(
+        "Success rate: %.1f%% (%d/%d)",
+        100.0 * summary["success_rate"],
+        summary["success_count"],
+        summary["num_episodes"],
+    )
+    logging.info(
+        "Return: %.2f +/- %.2f",
+        summary["mean_return"],
+        summary["std_return"],
+    )
+    logging.info("Saved metrics to %s", args.metrics_path)
+    return summary
+
+
+def main():
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s - %(levelname)s - %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+    try:
+        evaluate(parse_args())
+    except (FileNotFoundError, ValueError) as error:
+        logging.error("%s", error)
+        raise SystemExit(1) from error
 
 
 if __name__ == "__main__":
