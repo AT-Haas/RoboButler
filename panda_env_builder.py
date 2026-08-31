@@ -64,6 +64,12 @@ class PandaEnvBuilder:
         self.seed = seed
         self.append_monitor = append_monitor
 
+    def __setstate__(self, state):
+        """Load builders pickled before append_monitor was introduced."""
+        self.__dict__.update(state)
+        if "append_monitor" not in state:
+            self.append_monitor = False
+
     def __call__(self):
         if self.seed is not None:
             set_random_seed(self.seed)
@@ -121,7 +127,7 @@ class PandaEnvBuilder:
             env = Monitor(
                 env,
                 filename=f"{self.log_dir}/env_{self.rank}",
-                override_existing=not self.append_monitor,
+                override_existing=not getattr(self, "append_monitor", False),
             )
 
         return env
