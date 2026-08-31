@@ -41,6 +41,7 @@ class PandaEnvBuilder:
         generate_gif: bool = False,
         render: bool = False,
         seed: int | None = None,
+        append_monitor: bool = False,
     ):
         """
         Creates panda environment builder with wrappers.
@@ -52,6 +53,7 @@ class PandaEnvBuilder:
             generate_gif: If True, generate gif (only available for evaluation env)
             render: If True, open the interactive viewer during evaluation
             seed: Seed for this environment process
+            append_monitor: Append rather than replace an existing monitor log
         """
         self.rank = rank
         self.log_dir = log_dir
@@ -60,6 +62,7 @@ class PandaEnvBuilder:
         self.generate_gif = generate_gif
         self.render = render
         self.seed = seed
+        self.append_monitor = append_monitor
 
     def __call__(self):
         if self.seed is not None:
@@ -115,6 +118,10 @@ class PandaEnvBuilder:
         env = ActionTo4DoFWrapper(env)
         env = TimeLimit(env, max_episode_steps=MAX_EPISODE_LENGTH)
         if self.log_dir is not None:
-            env = Monitor(env, filename=f"{self.log_dir}/env_{self.rank}")
+            env = Monitor(
+                env,
+                filename=f"{self.log_dir}/env_{self.rank}",
+                override_existing=not self.append_monitor,
+            )
 
         return env

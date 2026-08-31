@@ -146,6 +146,9 @@ Useful options include:
 --num-seeds 5
 --total-timesteps 2000000
 --num-envs 2
+--checkpoint-freq 100000
+--keep-checkpoints 2
+--resume
 --use-single-object / --no-use-single-object
 --output-dir out/runs
 ```
@@ -157,9 +160,41 @@ out/runs/sac_seed_0/
 ├── config.json
 ├── model.zip
 ├── vec_normalize.pkl
+├── training_state.json
+├── checkpoints/
+│   └── <run-id>/
+│       └── step_000001000000/
+│           ├── model.zip
+│           ├── vec_normalize.pkl
+│           ├── replay_buffer.pkl
+│           └── state.json
 ├── monitor/
 └── tensorboard/
 ```
+
+By default, a complete resumable checkpoint is saved every 100,000 environment
+steps and the two newest checkpoints are retained. SAC checkpoints include the
+replay buffer as well as the policy and normalization statistics. Pressing
+`Ctrl+C` also writes a resumable checkpoint before exiting; after a crash, the
+newest periodic checkpoint remains available.
+
+Continue interrupted runs for seeds 0, 1, and 2:
+
+```bash
+python train.py \
+  --model-type SAC \
+  --start-seed 0 \
+  --num-seeds 3 \
+  --total-timesteps 1000000 \
+  --resume
+```
+
+`--total-timesteps` is the target total per seed, not the number of additional
+steps after resuming. The algorithm, environment count, seed, and object setup
+must match the original run. With the default one-million-transition replay
+buffer, one SAC checkpoint is approximately 150 MB in this setup, so retaining
+two requires roughly 300 MB. Runs created before checkpoint support do not
+contain a saved SAC replay buffer and therefore cannot be resumed safely.
 
 The seed controls Python, NumPy, PyTorch, Stable-Baselines3, and the individual
 environment processes. Exact bitwise reproducibility can still depend on the
@@ -218,6 +253,7 @@ pytest -q
 ├── evaluate.py                 # Quantitative evaluation and visualization
 ├── gymnasium_wrapper.py        # Observation, API, and action wrappers
 ├── panda_env_builder.py        # robosuite environment construction
+├── training_checkpoint.py      # Atomic checkpoints and resume discovery
 ├── gif_recorder_callback.py    # Evaluation GIF recording
 ├── plot_learning_curve.py      # Exploratory learning-curve plotting
 ├── tests/                      # Lightweight wrapper tests
