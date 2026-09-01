@@ -22,6 +22,7 @@ from stable_baselines3.common.utils import set_random_seed
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
 
 from panda_env_builder import PandaEnvBuilder
+from seed_utils import ENV_SEED_STRIDE, environment_seed
 from training_checkpoint import (
     TrainingCheckpointCallback,
     create_run_id,
@@ -98,12 +99,16 @@ def parse_args():
     )
 
     args = parser.parse_args()
+    if args.start_seed < 0:
+        parser.error("--start-seed must be non-negative")
     if args.num_seeds < 1:
         parser.error("--num-seeds must be at least 1")
     if args.total_timesteps < 1:
         parser.error("--total-timesteps must be at least 1")
     if args.num_envs < 1:
         parser.error("--num-envs must be at least 1")
+    if args.num_envs > ENV_SEED_STRIDE:
+        parser.error(f"--num-envs must not exceed {ENV_SEED_STRIDE}")
     if args.checkpoint_freq < 0:
         parser.error("--checkpoint-freq must be non-negative")
     if args.keep_checkpoints < 1:
@@ -164,6 +169,9 @@ def prepare_run_config(args, seed, run_dir):
         "model_type": args.model_type,
         "seed": seed,
         "num_envs": args.num_envs,
+        "environment_seeds": [
+            environment_seed(seed, rank) for rank in range(args.num_envs)
+        ],
         "use_single_object": args.use_single_object,
     }
 
@@ -239,13 +247,16 @@ def train_seed(args, seed):
         checkpoint_dir = None
 
     set_random_seed(seed)
+    environment_seeds = [
+        environment_seed(seed, rank) for rank in range(args.num_envs)
+    ]
     env_fns = [
         PandaEnvBuilder(
             rank=rank,
             log_dir=str(monitor_dir),
             use_single_object=args.use_single_object,
             is_training_env=True,
-            seed=seed + rank,
+            seed=environment_seeds[rank],
             append_monitor=checkpoint_dir is not None,
         )
         for rank in range(args.num_envs)
@@ -285,6 +296,7 @@ def train_seed(args, seed):
             logging.info("No checkpoint found for %s; starting it from scratch.", run_name)
 
     logging.info("Starting %s with seed %d", args.model_type, seed)
+    logging.info("Environment seeds: %s", environment_seeds)
     logging.info("Observation space: %s", vec_env.observation_space)
     logging.info("Action space: %s", vec_env.action_space)
 
