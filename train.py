@@ -22,7 +22,12 @@ from stable_baselines3.common.utils import set_random_seed
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
 
 from panda_env_builder import PandaEnvBuilder
-from seed_utils import ENV_SEED_STRIDE, environment_seed
+from seed_utils import (
+    ENV_SEED_SCHEME,
+    ENV_SEED_STRIDE,
+    environment_seed,
+    seed_vector_env,
+)
 from training_checkpoint import (
     TrainingCheckpointCallback,
     create_run_id,
@@ -169,6 +174,7 @@ def prepare_run_config(args, seed, run_dir):
         "model_type": args.model_type,
         "seed": seed,
         "num_envs": args.num_envs,
+        "environment_seed_scheme": ENV_SEED_SCHEME,
         "environment_seeds": [
             environment_seed(seed, rank) for rank in range(args.num_envs)
         ],
@@ -294,6 +300,11 @@ def train_seed(args, seed):
         model = build_model(args.model_type, vec_env, tensorboard_dir, seed)
         if args.resume:
             logging.info("No checkpoint found for %s; starting it from scratch.", run_name)
+
+    # SB3 seeds VecEnv with model_seed + rank while creating or loading the
+    # model. Override those pending reset seeds only after model initialization
+    # so separate training runs use non-overlapping environment RNG streams.
+    environment_seeds = seed_vector_env(vec_env, seed, args.num_envs)
 
     logging.info("Starting %s with seed %d", args.model_type, seed)
     logging.info("Environment seeds: %s", environment_seeds)
