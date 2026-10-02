@@ -238,6 +238,88 @@ Open the interactive viewer:
 python evaluate.py --render --num-episodes 5
 ```
 
+## Waypoint demonstrations
+
+`generate_waypoint_demos.py` provides a reproducible geometric teacher for the
+single-can task. It uses the same observation features, 4-dimensional actions,
+Panda OSC controller, and default 200-step time limit as SAC. It moves above the
+can, descends, closes the gripper, checks finger contact, lifts, transports,
+lowers, opens, retreats, and checks stable task success. A missed grasp can be
+retried once; lost grasps and blocked waypoints are reported as failures.
+
+Generate 10 attempted episodes with consecutive, explicitly reset seeds:
+
+```bash
+python generate_waypoint_demos.py --num-episodes 10 --start-seed 100000 --output-dir out/waypoint_demos
+```
+
+Only successful episodes are saved by default. The manifest includes every
+attempt, failure reasons, success rate, controller parameters, episode seeds,
+package versions, and the Git commit/dirty state. The output directory must be
+empty, so existing datasets are never silently replaced. Use `--save-failures`
+for debugging and `--debug` to log each waypoint transition. To watch a single
+episode interactively, use a new output directory:
+
+```bash
+python generate_waypoint_demos.py --num-episodes 1 --start-seed 100000 --render --output-dir out/waypoint_preview
+```
+
+After checking the noiseless teacher, generate more varied demonstrations:
+
+```bash
+python generate_waypoint_demos.py --num-episodes 100 --start-seed 101000 --action-noise-std 0.01 --output-dir out/waypoint_demos_noisy
+```
+
+`--num-episodes` counts attempts, not guaranteed successes. Translation noise is
+sampled from a dedicated RNG per episode; start-state randomization supplies
+additional variation. `--max-episode-steps` can be increased for diagnostics,
+but doing so changes the horizon compared with the SAC baseline. The generator
+configures a writable Numba cache under `out/numba_cache` before loading
+robosuite; an explicitly set `NUMBA_CACHE_DIR` takes precedence.
+
+Each `.npz` can be loaded without pickle:
+
+```python
+import json
+import numpy as np
+
+with np.load("out/waypoint_demos/episode_0000_seed_100000.npz", allow_pickle=False) as demo:
+    obs = {key[4:]: demo[key] for key in demo.files if key.startswith("obs/")}
+    actions = demo["actions"]
+    metadata = json.loads(demo["metadata_json"].item())
+    # Transition t: obs[key][t], actions[t], obs[key][t + 1]
+```
+
+There are T actions/rewards and T+1 observations. Arrays `terminated` and
+`truncated` retain the actual Gymnasium flags; stopping the teacher after a
+successful placement does not invent an environment terminal. Per-step
+`grasped`, `success`, and `phases` arrays aid debugging. Observations and rewards
+are unnormalized; later SAC replay-buffer loading or actor imitation must
+handle normalization explicitly.
+
+This teacher uses privileged simulator geometry and finger contact. It is a
+scripted baseline and demonstration source, not a learned policy or a
+vision-based robot controller. Success requires release, retreat, and at least
+five final success checks without finger grasp. Its rollouts end after that
+confirmation, so episode returns cannot be compared directly to SAC rollouts
+that always run for 200 steps. No simulator state is teleported or reward
+function changed.
+
+Local validation of the scripted teacher (robosuite 1.5.1 / MuJoCo 3.3.7):
+
+| Episode seeds | Action noise std | Stable placements | Episode lengths |
+|---------------|------------------|-------------------|-----------------|
+| 0-19 | 0 | 20/20 | 148-183 steps |
+| 100100-100119 | 0.01 | 20/20 | 137-183 steps |
+
+Seeds 0 and 1 were also repeated in a fresh process, with exactly identical
+saved observations, actions, rewards, and phase arrays on this machine. These
+are validation results for a privileged scripted teacher, not SAC learning
+results or a guarantee for every initialization. Local manifests and demos
+are under `out/waypoint_validation_v2/` and `out/waypoint_validation_noisy/`;
+generated data is excluded from Git. The second range was checked after
+adjusting movement speed and waypoint timeouts using the first range.
+
 ## Tests
 
 The lightweight wrapper tests do not start MuJoCo:
@@ -254,6 +336,8 @@ pytest -q
 ├── gymnasium_wrapper.py        # Observation, API, and action wrappers
 ├── panda_env_builder.py        # robosuite environment construction
 ├── training_checkpoint.py      # Atomic checkpoints and resume discovery
+├── waypoint_controller.py      # Feedback-based geometric demonstrator
+├── generate_waypoint_demos.py   # Seeded rollouts and numeric NPZ recording
 ├── gif_recorder_callback.py    # Evaluation GIF recording
 ├── plot_learning_curve.py      # Exploratory learning-curve plotting
 ├── tests/                      # Lightweight wrapper tests

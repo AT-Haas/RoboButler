@@ -42,6 +42,7 @@ class PandaEnvBuilder:
         render: bool = False,
         seed: int | None = None,
         append_monitor: bool = False,
+        max_episode_steps: int = MAX_EPISODE_LENGTH,
     ):
         """
         Creates panda environment builder with wrappers.
@@ -54,6 +55,7 @@ class PandaEnvBuilder:
             render: If True, open the interactive viewer during evaluation
             seed: Seed for this environment process
             append_monitor: Append rather than replace an existing monitor log
+            max_episode_steps: Gymnasium time limit (default matches RL training)
         """
         self.rank = rank
         self.log_dir = log_dir
@@ -63,12 +65,17 @@ class PandaEnvBuilder:
         self.render = render
         self.seed = seed
         self.append_monitor = append_monitor
+        if max_episode_steps < 1:
+            raise ValueError("max_episode_steps must be positive")
+        self.max_episode_steps = max_episode_steps
 
     def __setstate__(self, state):
         """Load builders pickled before append_monitor was introduced."""
         self.__dict__.update(state)
         if "append_monitor" not in state:
             self.append_monitor = False
+        if "max_episode_steps" not in state:
+            self.max_episode_steps = MAX_EPISODE_LENGTH
 
     def __call__(self):
         if self.seed is not None:
@@ -98,7 +105,7 @@ class PandaEnvBuilder:
             has_offscreen_renderer=has_offscreen_renderer,
             use_camera_obs=False,
             control_freq=20,
-            horizon=MAX_EPISODE_LENGTH + 1,
+            horizon=self.max_episode_steps + 1,
             ignore_done=ignore_done,
             reward_shaping=True,
             controller_configs=controller_config,
@@ -122,7 +129,7 @@ class PandaEnvBuilder:
 
         env = RelativePositionWrapper(env)
         env = ActionTo4DoFWrapper(env)
-        env = TimeLimit(env, max_episode_steps=MAX_EPISODE_LENGTH)
+        env = TimeLimit(env, max_episode_steps=self.max_episode_steps)
         if self.log_dir is not None:
             env = Monitor(
                 env,
