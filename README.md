@@ -320,6 +320,138 @@ are under `out/waypoint_validation_v2/` and `out/waypoint_validation_noisy/`;
 generated data is excluded from Git. The second range was checked after
 adjusting movement speed and waypoint timeouts using the first range.
 
+## Behavior cloning and SAC fine-tuning
+
+Run the complete workflow from the project directory, in the `robo_butler`
+conda environment:
+
+```powershell
+python run_bc_sac.py --num-demos 100 --bc-epochs 200 --num-seeds 1 --total-timesteps 100000 --output-dir out/bc_sac
+```
+
+The stages are:
+
+1. Record seeded waypoint demonstrations with small translation noise.
+2. Train the **actual SAC actor** with supervised learning. Translation uses
+   mean squared error; opening/closing uses binary cross entropy. The Gaussian
+   exploration head starts with a small standard deviation of 0.03.
+3. Evaluate the BC actor in MuJoCo on new start seeds. The pipeline stops before
+   SAC if fewer than 50% of episodes produce a stable released placement.
+4. Fine-tune with SAC, check the transition after 1,000 online steps, then
+   evaluate every 20,000 steps, and evaluate both
+   the best and final checkpoints on another held-out seed range.
+
+Train/validation splitting keeps entire demonstrations together (80/20).
+Observation statistics are fitted **only on training episodes**, then frozen
+for BC, replay sampling, online SAC, and evaluation. Rewards stay in the
+original task scale for this workflow. Vanilla `train.py` runs without the BC
+options retain their previous normalization and algorithm settings.
+
+The demo buffer is separate from the online ring buffer. Each SAC batch uses
+50% demos and 50% online transitions by default, so new experience cannot
+overwrite or gradually dilute the demos. Raw observations/rewards are stored
+and normalized only when sampled. Actual termination/truncation flags are
+preserved; an early teacher stop after success is not a fake terminal.
+
+The actor is warmstarted; the critic is new. Before interacting with the
+environment, 500 critic-only updates are performed without changing the actor.
+There is no 10,000-step random-action warmup. During fine-tuning, a
+BC term in the joint actor loss anchors the policy to demonstrations; its weight decreases
+linearly to zero over 100,000 online steps (`--bc-anchor-steps`), independently
+of the requested run length. Its initial weight is 10 (`--bc-weight`). The
+actor learning rate is 3e-5, ten times smaller than the critic's 3e-4, to avoid
+quickly discarding the warmstart (`--actor-lr-scale 0.1`). This is a SAC+BC
+experiment, not a full RLPD implementation. A fixed entropy
+coefficient of 0.01 is used throughout this experiment instead of vanilla
+SAC's automatic coefficient. These choices are configurable, not guarantees of
+improvement over BC.
+
+The initial BC policy participates in best-checkpoint selection. Fine-tuning
+can make a policy worse; a "best" checkpoint can therefore still be the BC
+warmstart rather than an improved SAC policy. The final checkpoint is retained
+separately so this is visible, not hidden by best-model selection.
+
+The 100,000 online steps are **per seed**; critic/BC gradient updates do not
+count towards that budget. Start with one seed to check the learning behavior.
+Use `--num-seeds 3` and a new output directory for a later three-seed comparison.
+All seeds share the same BC checkpoint and demonstration dataset, while SAC
+initialization, replay sampling, and online environment streams are seeded
+separately.
+
+Artifacts are organized as follows:
+
+```text
+out/bc_sac/
+  pipeline_config.json
+  pipeline_results.json                 # final BC/SAC evaluation summary
+  demos/                               # NPZ episodes and teacher manifest
+  bc/
+    model.zip
+    vec_normalize.pkl
+    bc_metrics.json                    # episode split, loss curves, data hash
+  bc_evaluation.json
+  sac/sac_seed_0/
+    model.zip                          # final policy
+    vec_normalize.pkl
+    best/                              # best stable-placement evaluation
+    checkpoints/                       # resumable model + replay + statistics
+    tensorboard/
+    evaluation_*.json
+    best_held_out_evaluation.json
+    final_held_out_evaluation.json
+```
+
+Success in this workflow means task success **without finger grasp for at
+least five final environment steps**, not merely a high shaped reward or a
+transient success flag. Evaluation contact checks are not policy inputs.
+The earlier `evaluate.py` reports whether task success was seen anywhere in
+an episode, so its success metric is not identical.
+
+After a SAC interruption, repeat the **same command and options** with
+`--resume` appended. Completed recording/BC/evaluation stages are reused and
+SAC loads its latest full checkpoint. A non-empty output directory otherwise
+causes an error rather than overwriting a run. The dataset and BC files must
+remain available; their hashes are checked when resuming. A partially recorded
+dataset is not appended automatically, and interrupted BC restarts rather
+than restoring an optimizer mid-epoch.
+
+To reuse an already completed dataset and skip recording:
+
+```powershell
+python run_bc_sac.py --demo-dir out/waypoint_validation_noisy --bc-epochs 200 --num-seeds 1 --total-timesteps 100000 --output-dir out/bc_sac_existing_demos
+```
+
+Watch the best policy after training:
+
+```powershell
+python evaluate.py --model-path out/bc_sac/sac/sac_seed_0/best/model.zip --normalization-path out/bc_sac/sac/sac_seed_0/best/vec_normalize.pkl --render --num-episodes 3
+```
+
+BC can also be trained independently with `train_bc.py`. The modules
+`demo_dataset.py`, `demonstration_sac.py`, and `policy_evaluation.py` keep data
+loading, RL-specific changes, and evaluation separate so each part can be
+tested without hiding the training logic in one large script.
+
+Local implementation validation (not a multi-seed learning benchmark):
+
+- BC trained on 20 noisy teacher episodes placed successfully on 5/5 new
+  start seeds (300000-300004). Whole episodes were split 16/4 for fitting and
+  supervised validation.
+- Repeating BC on the same second dataset and training seed produced exactly
+  identical recorded loss histories on this machine.
+- The complete pipeline was exercised with 20 newly recorded demonstrations.
+  The final joint-loss smoke test used 500 critic-only updates, two environments,
+  and 128 online steps. Both the retained best and final models placed on 2/2
+  additional start seeds (500000-500001).
+- Earlier alternating-update prototypes degraded the warmstart; those local
+  artifacts are retained separately under `out/bc_sac_smoke_v1/` and `v2/`.
+  The final implementation uses one combined SAC+BC actor update, a stronger
+  anchor, and a smaller actor learning rate. The short successful check does
+  **not** establish that longer SAC fine-tuning improves BC.
+
+The final smoke-test manifest is `out/bc_sac_smoke_v3/pipeline_results.json`.
+Generated data, models and development test results remain excluded from Git.
+
 ## Tests
 
 The lightweight wrapper tests do not start MuJoCo:
@@ -338,6 +470,11 @@ pytest -q
 ├── training_checkpoint.py      # Atomic checkpoints and resume discovery
 ├── waypoint_controller.py      # Feedback-based geometric demonstrator
 ├── generate_waypoint_demos.py   # Seeded rollouts and numeric NPZ recording
+├── train_bc.py                  # Supervised SAC-actor warmstart
+├── demo_dataset.py              # Safe recording import and episode split
+├── demonstration_sac.py         # Persistent demo replay and BC anchor
+├── policy_evaluation.py         # Stable released-placement evaluation
+├── run_bc_sac.py                # End-to-end BC and SAC experiment
 ├── gif_recorder_callback.py    # Evaluation GIF recording
 ├── plot_learning_curve.py      # Exploratory learning-curve plotting
 ├── tests/                      # Lightweight wrapper tests

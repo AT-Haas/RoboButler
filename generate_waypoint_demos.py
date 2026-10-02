@@ -61,9 +61,11 @@ def _raw_env(env):
 
 def _grasped(raw):
     can = raw.objects[raw.object_to_id["can"]]
-    return bool(raw._check_grasp(
-        gripper=raw.robots[0].gripper, object_geoms=can.contact_geoms,
-    ))
+    finger_contact = raw._check_grasp(
+        gripper=raw.robots[0].gripper,
+        object_geoms=can.contact_geoms,
+    )
+    return bool(finger_contact)
 
 
 def _arm_geometry(raw):
@@ -84,12 +86,23 @@ def run_episode(env, config, seed, *, action_noise_std=0.0, render=False):
     scale, rotation, bottom = _arm_geometry(raw)
     controller = WaypointController(config, scale, rotation)
     controller.reset(
-        observation, object_bottom_offset=bottom, seed=seed, noise_std=action_noise_std,
+        observation,
+        object_bottom_offset=bottom,
+        seed=seed,
+        noise_std=action_noise_std,
     )
-    observations = {key: [value.copy()] for key, value in observation.items()}
-    trace = {key: [] for key in (
-        "actions", "rewards", "terminated", "truncated", "phases", "grasped", "success",
-    )}
+    observations = {}
+    for key, value in observation.items():
+        observations[key] = [value.copy()]
+    trace = {
+        "actions": [],
+        "rewards": [],
+        "terminated": [],
+        "truncated": [],
+        "phases": [],
+        "grasped": [],
+        "success": [],
+    }
     info = {"success": False}
     previous_phase = None
     reached_limit = False
@@ -121,27 +134,39 @@ def run_episode(env, config, seed, *, action_noise_std=0.0, render=False):
             break
 
     success = bool(controller.succeeded and info.get("success", False) and not _grasped(raw))
-    failure = None if success else (
-        controller.failure_reason or ("episode_time_limit_" + controller.phase if reached_limit
-                                     else "controller_incomplete_" + controller.phase)
-    )
-    arrays = {f"obs/{key}": np.asarray(values, dtype=np.float32)
-              for key, values in observations.items()}
-    arrays.update({"actions": np.asarray(trace["actions"], dtype=np.float32).reshape(-1, 4),
-                   "rewards": np.asarray(trace["rewards"], dtype=np.float32),
-                   "phases": np.asarray(trace["phases"], dtype="U16")})
-    arrays.update({key: np.asarray(trace[key], dtype=bool)
-                   for key in ("terminated", "truncated", "grasped", "success")})
+    failure = None
+    if not success:
+        if controller.failure_reason:
+            failure = controller.failure_reason
+        elif reached_limit:
+            failure = "episode_time_limit_" + controller.phase
+        else:
+            failure = "controller_incomplete_" + controller.phase
+
+    # Keep observations on BOTH sides of every action. The extra final row is
+    # needed to reconstruct next_obs for the SAC replay buffer later.
+    arrays = {}
+    for key, values in observations.items():
+        arrays[f"obs/{key}"] = np.asarray(values, dtype=np.float32)
+    arrays["actions"] = np.asarray(trace["actions"], dtype=np.float32).reshape(-1, 4)
+    arrays["rewards"] = np.asarray(trace["rewards"], dtype=np.float32)
+    arrays["phases"] = np.asarray(trace["phases"], dtype="U16")
+    for key in ("terminated", "truncated", "grasped", "success"):
+        arrays[key] = np.asarray(trace[key], dtype=bool)
     metrics = {
-        "seed": seed, "success": success, "failure_reason": failure,
-        "steps": len(trace["actions"]), "return": float(np.sum(trace["rewards"])),
+        "seed": seed,
+        "success": success,
+        "failure_reason": failure,
+        "steps": len(trace["actions"]),
+        "return": float(np.sum(trace["rewards"])),
         "grasp_attempts": controller.attempts,
         "phases_reached": list(dict.fromkeys(trace["phases"])),
         "ever_grasped": bool(any(trace["grasped"])),
         "ever_task_success": bool(any(trace["success"])),
         "final_can_position": observation["Can_pos"].tolist(),
         "bin_position": controller.bin_position.tolist(),
-        "translation_scale": scale.tolist(), "base_rotation": rotation.tolist(),
+        "translation_scale": scale.tolist(),
+        "base_rotation": rotation.tolist(),
         "object_bottom_offset": bottom,
     }
     return arrays, metrics

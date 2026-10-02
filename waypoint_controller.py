@@ -116,6 +116,8 @@ class WaypointController:
         if self.phase == "transfer":
             return np.array([*self.bin_position[:2], self.safe_can_z]) + self.grasp_offset
         if self.phase == "lower":
+            # The bin position is its FLOOR, whereas Can_pos is the object's
+            # origin. Add the bottom extent, then the measured gripper offset.
             object_goal = self.bin_position + [
                 0, 0, self.bottom_offset + self.config.release_clearance
             ]
@@ -135,6 +137,9 @@ class WaypointController:
         self.target = self._waypoint(eef, can)
         reached = np.linalg.norm(self.target - eef) <= self.config.position_tolerance
         self.phase_steps += 1
+        # Moving phases advance when the waypoint is reached. Gripper phases
+        # also wait for physical contact/release; elapsed time alone is not a
+        # reliable indication that the can is actually being carried.
         if self.phase == "approach" and reached:
             self._enter("descend")
         elif self.phase == "descend" and reached:
@@ -151,7 +156,10 @@ class WaypointController:
                 else:
                     self._fail("grasp_not_detected")
         elif self.phase in {"lift", "transfer", "lower"}:
-            self.lost_grasp_steps = 0 if grasped else self.lost_grasp_steps + 1
+            if grasped:
+                self.lost_grasp_steps = 0
+            else:
+                self.lost_grasp_steps += 1
             if self.lost_grasp_steps >= 5:
                 self._fail("grasp_lost_" + self.phase)
             elif reached:
@@ -172,7 +180,10 @@ class WaypointController:
             self.success_steps = 0
             self._enter("settle")
         elif self.phase == "settle":
-            self.success_steps = self.success_steps + 1 if success and not grasped else 0
+            if success and not grasped:
+                self.success_steps += 1
+            else:
+                self.success_steps = 0
             if self.phase_steps >= self.config.settle_steps:
                 if self.success_steps >= 5:
                     self.succeeded = True

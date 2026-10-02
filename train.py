@@ -1,12 +1,14 @@
 import argparse
 from contextlib import redirect_stderr
 from io import StringIO
+import hashlib
 import json
 import logging
 import os
 from pathlib import Path
 
 os.environ["MUJOCO_GL"] = "glfw"
+os.environ.setdefault("NUMBA_CACHE_DIR", str(Path(__file__).resolve().parent / "out/numba_cache"))
 
 # Stable-Baselines3 probes the optional legacy Gym package during import. Gym
 # prints a deprecation banner even though this project exclusively uses
@@ -18,6 +20,7 @@ with redirect_stderr(StringIO()):
         pass
 
 from stable_baselines3 import PPO, SAC
+from stable_baselines3.common.callbacks import CallbackList
 from stable_baselines3.common.utils import set_random_seed
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
 
@@ -102,6 +105,21 @@ def parse_args():
         action="store_true",
         help="Continue each seed from its newest complete checkpoint.",
     )
+    parser.add_argument("--bc-model", type=Path, help="SAC archive containing the BC-trained actor.")
+    parser.add_argument("--bc-normalization", type=Path, help="Frozen statistics saved by train_bc.py.")
+    parser.add_argument("--demo-dir", type=Path, help="Successful waypoint recordings for persistent replay.")
+    parser.add_argument("--demo-ratio", type=float, default=0.5)
+    parser.add_argument("--bc-weight", type=float, default=10.0)
+    parser.add_argument("--actor-lr-scale", type=float, default=0.1)
+    parser.add_argument("--bc-anchor-steps", type=int, default=100_000)
+    parser.add_argument("--critic-warmup-steps", type=int, default=500)
+    parser.add_argument("--warmstart-entropy-coef", type=float, default=0.01,
+                        help="Fixed alpha for BC/SAC only; vanilla SAC settings are unchanged.")
+    parser.add_argument("--eval-freq", type=int, default=0,
+                        help="Stable-placement evaluation interval for BC/SAC; zero disables it.")
+    parser.add_argument("--eval-episodes", type=int, default=10)
+    parser.add_argument("--eval-seed", type=int, default=300_000)
+    parser.add_argument("--torch-threads", type=int, default=2)
 
     args = parser.parse_args()
     if args.start_seed < 0:
@@ -118,6 +136,26 @@ def parse_args():
         parser.error("--checkpoint-freq must be non-negative")
     if args.keep_checkpoints < 1:
         parser.error("--keep-checkpoints must be at least 1")
+    warmstart_options = (args.bc_model, args.bc_normalization, args.demo_dir)
+    if any(value is not None for value in warmstart_options):
+        if args.model_type != "SAC" or not args.use_single_object:
+            parser.error("The BC warmstart currently supports single-can SAC only.")
+        if not all(value is not None for value in warmstart_options):
+            parser.error("Use --bc-model, --bc-normalization and --demo-dir together.")
+        if not args.bc_model.is_file() or not args.bc_normalization.is_file():
+            parser.error("BC model or normalization file does not exist.")
+    if not 0 < args.demo_ratio <= 1 or not 0 <= args.bc_weight < float("inf"):
+        parser.error("Demo ratio must be in (0, 1]; BC weight must be finite and non-negative.")
+    if min(args.bc_anchor_steps, args.critic_warmup_steps, args.eval_freq) < 0:
+        parser.error("Anchor steps, critic warmup and evaluation frequency must be non-negative.")
+    if not 0 <= args.warmstart_entropy_coef < float("inf"):
+        parser.error("Entropy coefficient must be finite and non-negative.")
+    if not 0 < args.actor_lr_scale <= 1:
+        parser.error("Actor learning-rate scale must be in (0, 1].")
+    if min(args.eval_episodes, args.torch_threads) < 1 or args.eval_seed < 0:
+        parser.error("Evaluation episodes and threads must be positive; seed must be non-negative.")
+    if args.eval_freq and args.bc_model is None:
+        parser.error("--eval-freq is currently available for BC/SAC warmstarts only.")
     return args
 
 
@@ -180,6 +218,28 @@ def prepare_run_config(args, seed, run_dir):
         ],
         "use_single_object": args.use_single_object,
     }
+    if args.bc_model is not None:
+        from demo_dataset import load_demos
+
+        # Refuse to resume with a different dataset or warmstart checkpoint.
+        # Paths alone are not enough: a file may have changed in place.
+        expected_resume_values.update({
+            "warmstart": "bc_with_persistent_demo_replay",
+            "bc_model_sha256": hashlib.sha256(args.bc_model.read_bytes()).hexdigest(),
+            "bc_normalization_sha256": hashlib.sha256(args.bc_normalization.read_bytes()).hexdigest(),
+            "demo_sha256": load_demos(args.demo_dir).fingerprint,
+            "demo_ratio": args.demo_ratio,
+            "bc_weight": args.bc_weight,
+            "actor_lr_scale": args.actor_lr_scale,
+            "actor_update": "joint_sac_bc_v1",
+            "bc_anchor_steps": args.bc_anchor_steps,
+            "critic_warmup_steps": args.critic_warmup_steps,
+            "entropy_coef": args.warmstart_entropy_coef,
+            "frozen_normalization": True,
+            "norm_reward": False,
+        })
+    elif existing_config and existing_config.get("warmstart") and args.resume:
+        raise ValueError("Resuming BC/SAC requires the original BC model, normalization and demos.")
 
     if args.resume and existing_config is not None:
         run_id = existing_config.get("active_run_id")
@@ -202,6 +262,8 @@ def prepare_run_config(args, seed, run_dir):
                 f"{run_dir} contains a model but no resumable checkpoint metadata."
             )
         if not args.resume and existing_config is not None:
+            if args.bc_model is not None:
+                raise ValueError(f"{run_dir} already contains a run. Use --resume or a new output directory.")
             logging.warning(
                 "Starting a new run in %s; final artifacts will replace the previous run's files.",
                 run_dir,
@@ -222,7 +284,60 @@ def prepare_run_config(args, seed, run_dir):
     return run_config
 
 
+def build_bc_warmstart(args, base_vec_env, tensorboard_dir, seed):
+    """Copy only the learned actor; the SAC critic starts from scratch."""
+    from demonstration_sac import DemonstrationSAC, DemoReplayBuffer, warm_up_critic
+
+    try:
+        vec_env = VecNormalize.load(str(args.bc_normalization), base_vec_env)
+        vec_env.training = False
+        vec_env.norm_reward = False
+        pretrained = SAC.load(str(args.bc_model), device="cpu")
+        model = DemonstrationSAC(
+            "MultiInputPolicy",
+            vec_env,
+            policy_kwargs=pretrained.policy_kwargs,
+            learning_rate=3e-4,
+            gamma=0.99,
+            tau=0.005,
+            buffer_size=1_000_000,
+            batch_size=512,
+            train_freq=1,
+            gradient_steps=1,
+            learning_starts=0,
+            ent_coef=args.warmstart_entropy_coef,
+            bc_weight=args.bc_weight,
+            actor_lr_scale=args.actor_lr_scale,
+            bc_anchor_steps=args.bc_anchor_steps,
+            replay_buffer_class=DemoReplayBuffer,
+            replay_buffer_kwargs={
+                "demo_dir": str(args.demo_dir.resolve()),
+                "demo_ratio": args.demo_ratio,
+            },
+            tensorboard_log=str(tensorboard_dir),
+            seed=seed,
+            device="cpu",
+            verbose=1,
+        )
+        model.actor.load_state_dict(pretrained.actor.state_dict())
+        del pretrained
+        logging.info("BC actor loaded; fitting the new critic for %d updates.", args.critic_warmup_steps)
+        warm_up_critic(model, args.critic_warmup_steps)
+        return vec_env, model
+    except BaseException:
+        # Initialization happens before the normal training/checkpoint loop.
+        # Even an interrupted critic warmup must close its worker processes.
+        base_vec_env.close()
+        raise
+
+
 def train_seed(args, seed):
+    import torch
+
+    torch.set_num_threads(args.torch_threads)
+    is_warmstart = args.bc_model is not None
+    if is_warmstart:
+        from demonstration_sac import DemonstrationSAC
     run_name = f"{args.model_type.lower()}_seed_{seed}"
     run_dir = args.output_dir / run_name
     monitor_dir = run_dir / "monitor"
@@ -274,9 +389,12 @@ def train_seed(args, seed):
             str(checkpoint_dir / "vec_normalize.pkl"),
             base_vec_env,
         )
-        vec_env.training = True
-        vec_env.norm_reward = True
-        model_class = SAC if args.model_type == "SAC" else PPO
+        vec_env.training = not is_warmstart
+        vec_env.norm_reward = not is_warmstart
+        if is_warmstart:
+            model_class = DemonstrationSAC
+        else:
+            model_class = SAC if args.model_type == "SAC" else PPO
         model = model_class.load(
             str(checkpoint_dir / "model.zip"),
             env=vec_env,
@@ -290,6 +408,8 @@ def train_seed(args, seed):
             checkpoint_dir,
             model.num_timesteps,
         )
+    elif is_warmstart:
+        vec_env, model = build_bc_warmstart(args, base_vec_env, tensorboard_dir, seed)
     else:
         vec_env = VecNormalize(
             base_vec_env,
@@ -311,7 +431,7 @@ def train_seed(args, seed):
     logging.info("Observation space: %s", vec_env.observation_space)
     logging.info("Action space: %s", vec_env.action_space)
 
-    checkpoint_callback = None
+    callbacks = []
     if args.checkpoint_freq > 0:
         checkpoint_callback = TrainingCheckpointCallback(
             checkpoint_frequency=args.checkpoint_freq,
@@ -319,6 +439,17 @@ def train_seed(args, seed):
             run_config=run_config,
             keep_checkpoints=args.keep_checkpoints,
         )
+        callbacks.append(checkpoint_callback)
+    if args.eval_freq > 0:
+        from policy_evaluation import PlacementEvaluationCallback
+
+        callbacks.append(PlacementEvaluationCallback(
+            output_dir=run_dir,
+            frequency=args.eval_freq,
+            num_episodes=args.eval_episodes,
+            start_seed=args.eval_seed,
+        ))
+    callback = CallbackList(callbacks) if callbacks else None
 
     remaining_timesteps = args.total_timesteps - int(model.num_timesteps)
     interrupted = False
@@ -326,7 +457,7 @@ def train_seed(args, seed):
     try:
         model.learn(
             total_timesteps=remaining_timesteps,
-            callback=checkpoint_callback,
+            callback=callback,
             log_interval=4,
             reset_num_timesteps=checkpoint_dir is None,
             tb_log_name=run_name,
