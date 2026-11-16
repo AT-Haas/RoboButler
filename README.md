@@ -469,7 +469,7 @@ python -m robobutler.evaluation.evaluate --model-path out/bc_sac/sac/sac_seed_0/
 ```
 
 BC can also be trained independently with `robobutler/experiments/train_bc.py`. The modules
-`robobutler/demos/demo_dataset.py`, `robobutler/learning/demonstration_sac.py`, and `robobutler/evaluation/policy_evaluation.py` keep data
+`robobutler/demos/demo_dataset.py`, `robobutler/training/demonstration_sac.py`, and `robobutler/evaluation/policy_evaluation.py` keep data
 loading, RL-specific changes, and evaluation separate so each part can be
 tested without hiding the training logic in one large script.
 
@@ -604,7 +604,7 @@ automatically added to the README.
 robobutler/
   env/           Panda environment and Gymnasium wrappers
   demos/         Waypoint teacher, recording, and dataset loading
-  learning/      Demonstration SAC, seeding, and checkpoints
+  training/      Demonstration SAC, seeding, and checkpoints
   evaluation/    Policy evaluation, placement metrics, and rendering
   experiments/   Training and pipeline entry points
 scripts/         Plotting and other standalone utilities

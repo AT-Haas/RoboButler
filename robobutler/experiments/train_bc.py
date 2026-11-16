@@ -27,7 +27,7 @@ from stable_baselines3.common.utils import set_random_seed
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from robobutler.demos.demo_dataset import DemoSpaceEnv, load_demos
-from robobutler.learning.demonstration_sac import imitation_loss
+from robobutler.training.demonstration_sac import imitation_loss
 
 
 def fit_normalizer(dataset, train_indices):
@@ -168,7 +168,7 @@ def train_bc(args):
             "history": history,
         }
         for module in ("robobutler.experiments.train_bc", "robobutler.demos.demo_dataset",
-                       "robobutler.learning.demonstration_sac"):
+                       "robobutler.training.demonstration_sac"):
             source = source_file(module)
             summary["source_sha256"][source.name] = hashlib.sha256(source.read_bytes()).hexdigest()
         (output / "bc_metrics.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")

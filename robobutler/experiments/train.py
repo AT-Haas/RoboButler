@@ -27,13 +27,13 @@ from stable_baselines3.common.utils import set_random_seed
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
 
 from robobutler.env.panda_env_builder import PandaEnvBuilder
-from robobutler.learning.seed_utils import (
+from robobutler.training.seed_utils import (
     ENV_SEED_SCHEME,
     ENV_SEED_STRIDE,
     environment_seed,
     seed_vector_env,
 )
-from robobutler.learning.training_checkpoint import (
+from robobutler.training.training_checkpoint import (
     TrainingCheckpointCallback,
     create_run_id,
     find_latest_checkpoint,
@@ -292,7 +292,7 @@ def prepare_run_config(args, seed, run_dir):
 
 def build_bc_warmstart(args, base_vec_env, tensorboard_dir, seed):
     """Copy only the learned actor; the SAC critic starts from scratch."""
-    from robobutler.learning.demonstration_sac import DemonstrationSAC, DemoReplayBuffer, warm_up_critic
+    from robobutler.training.demonstration_sac import DemonstrationSAC, DemoReplayBuffer, warm_up_critic
 
     try:
         vec_env = VecNormalize.load(str(args.bc_normalization), base_vec_env)
@@ -343,7 +343,7 @@ def train_seed(args, seed):
     torch.set_num_threads(args.torch_threads)
     is_warmstart = args.bc_model is not None
     if is_warmstart:
-        from robobutler.learning.demonstration_sac import DemonstrationSAC
+        from robobutler.training.demonstration_sac import DemonstrationSAC
     run_name = f"{args.model_type.lower()}_seed_{seed}"
     run_dir = args.output_dir / run_name
     monitor_dir = run_dir / "monitor"
