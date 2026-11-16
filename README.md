@@ -472,8 +472,9 @@ utility, `python scripts/plot_learning_curve.py`, reads the historical run data
 and writes a figure to `out/figures/`. Curated examples stay in
 `phase1_artifacts/`.
 
-A few root Python modules are compatibility shims for saved Phase 1 model and
-replay-buffer files. New code imports from `robobutler` instead.
+Archived checkpoints can depend on the module layout that created them. If an
+old checkpoint fails to load, use that revision or restore its legacy
+imports locally.
 
 If you have the local test suite, run `python -m pytest -q` from the repository
 root. These test files are not part of the public repository.
