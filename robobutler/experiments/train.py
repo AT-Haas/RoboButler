@@ -102,6 +102,8 @@ def parse_args():
         default=2,
         help="Number of recent checkpoints to retain per run (default: 2).",
     )
+    parser.add_argument("--keep-policy-snapshots", action="store_true",
+                        help="Keep intermediate model/normalization pairs for deferred evaluation, without replay.")
     parser.add_argument(
         "--resume",
         action="store_true",
@@ -138,6 +140,8 @@ def parse_args():
         parser.error("--checkpoint-freq must be non-negative")
     if args.keep_checkpoints < 1:
         parser.error("--keep-checkpoints must be at least 1")
+    if args.keep_policy_snapshots and args.checkpoint_freq == 0:
+        parser.error("--keep-policy-snapshots requires a positive --checkpoint-freq.")
     warmstart_options = (args.bc_model, args.bc_normalization, args.demo_dir)
     if any(value is not None for value in warmstart_options):
         if args.model_type != "SAC" or not args.use_single_object:
@@ -435,11 +439,14 @@ def train_seed(args, seed):
 
     callbacks = []
     if args.checkpoint_freq > 0:
+        snapshots_dir = (run_dir / "policy_snapshots" / run_config["active_run_id"]
+                         if args.keep_policy_snapshots else None)
         checkpoint_callback = TrainingCheckpointCallback(
             checkpoint_frequency=args.checkpoint_freq,
             checkpoints_dir=checkpoints_dir,
             run_config=run_config,
             keep_checkpoints=args.keep_checkpoints,
+            snapshots_dir=snapshots_dir,
         )
         callbacks.append(checkpoint_callback)
     if args.eval_freq > 0:

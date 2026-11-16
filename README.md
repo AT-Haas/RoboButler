@@ -372,7 +372,7 @@ Reuse the original BC model and its demos to compare the reference anchor
 (`10`), a weaker anchor (`3`), and no anchor (`0`) in one command:
 
 ```powershell
-python -m robobutler.experiments.run_bc_sac --demo-dir out/bc_sac/demos --bc-dir out/bc_sac/bc --bc-weights 10 3 0 --start-seed 0 --num-seeds 1 --total-timesteps 100000 --compare-checkpoint-step 80000 --held-out-eval-episodes 50 --final-eval-seed 800000 --output-dir out/bc_anchor_ablation
+python -m robobutler.experiments.run_bc_sac --demo-dir out/bc_sac/demos --bc-dir out/bc_sac/bc --bc-weights 10 3 0 --start-seed 0 --num-seeds 1 --total-timesteps 100000 --compare-checkpoint-step 80000 --held-out-eval-episodes 50 --final-eval-seed 800000 --record-plot-data --output-dir out/bc_anchor_ablation
 ```
 
 Each variant starts from the **same BC actor and normalization**. The critic
@@ -385,7 +385,8 @@ before running the sweep.
 Variants train sequentially, with the same list of SAC training seeds in each.
 With the command above, the pipeline runs three 100,000-step trainings and
 then evaluates BC once and every variant's 80k and final policies on the same
-50 test starts. The BC gate still runs before training. In sweep mode,
+50 test starts, with separate deferred validation for the learning curves.
+The BC gate still runs before training. In sweep mode,
 `--eval-freq` sets the checkpoint interval; the usual in-training placement
 checks are skipped so they don't need an extra MuJoCo environment while SAC
 is running. `--num-seeds 3` would run **nine** trainings; start with
@@ -554,6 +555,48 @@ Local implementation validation (not a multi-seed learning benchmark):
 
 The final smoke-test manifest is `out/bc_sac_smoke_v3/pipeline_results.json`.
 Generated data, models and development test results remain excluded from Git.
+
+### Generate figures for reporting
+
+Start with the held-out checkpoint comparison and the per-seed validation
+curves. The comparison shows stable placement, placement time among successful
+episodes, and raw return separately. Its Wilson intervals apply to each fixed
+policy's test starts, not to training-seed variability. Each trained seed
+gets its own row and learning curve; the shared BC baseline is not counted
+as a new training seed.
+
+```powershell
+python scripts/plot_bc_sac_results.py --results out/bc_sac/comparison_100val_200test/comparison_results.json --trace-seed 700040
+python scripts/plot_bc_sac_training.py --pipeline-dir out/bc_sac --gradient-norms
+```
+
+The first command writes `checkpoint_outcomes.png`, `failure_phases.png`,
+and an optional matched-rollout figure for the requested start seed. It also
+accepts a sweep's `pipeline_results.json`. Failure phases are heuristic; the
+matched trace shows can height and gripper distance on the same start rather
+than inferring motion from reward alone. `--training-seed` narrows either
+script to one SAC seed when the figures would otherwise be crowded.
+
+The second command uses `evaluation_*.json` for validation placement rate and
+return by training step. `--gradient-norms` adds a separate diagnostic from
+TensorBoard when both SAC and weighted BC gradient samples were saved. Older
+and very short runs may not have those samples. Gradient norms do not show
+whether the two gradients point in the same direction.
+
+For a new experiment, append `--record-plot-data` to the `run_bc_sac` command
+to save held-out rollout traces, including a matched BC baseline. In a sweep,
+this also retains intermediate model/normalization pairs at the checkpoint
+interval, without replay buffers. The pipeline evaluates those snapshots and
+the final policies on the shared **validation** starts after training, before
+running the **held-out** comparison. This adds evaluation episodes but does
+not run a second simulator alongside training. Ordinary non-sweep runs already
+produce validation curves; the flag adds the held-out traces and BC test.
+Resume an opted-in run with the same flag. Missing snapshots from old sweeps
+cannot be recreated from a final policy.
+
+Both scripts write to a `figures/` directory next to their input by default.
+Pass `--output-dir` to put drafts elsewhere; generated figures are not
+automatically added to the README.
 
 ## Repository structure
 

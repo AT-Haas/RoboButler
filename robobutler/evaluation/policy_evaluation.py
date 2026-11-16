@@ -125,7 +125,8 @@ def evaluate_placements(model, normalizer, num_episodes, start_seed, metrics_pat
                                     actions=np.asarray([row[2] for row in trace]),
                                     rewards=np.asarray([row[3] for row in trace]),
                                     grasped=np.asarray([row[4] for row in trace]),
-                                    task_success=np.asarray([row[5] for row in trace]))
+                                    task_success=np.asarray([row[5] for row in trace]),
+                                    control_freq_hz=np.asarray(diagnostics.control_freq))
                 result["trace_path"] = str(trace_path.resolve())
             episodes.append(result)
             logging.info("Evaluation %d/%d seed=%d success=%s return=%.2f placement_step=%s failure=%s",

@@ -116,6 +116,27 @@ def save_checkpoint_bundle(
     return checkpoint_dir
 
 
+def save_policy_snapshot(checkpoint_dir, snapshots_dir):
+    """Retain a policy for later evaluation, without keeping its replay buffer."""
+    checkpoint_dir = Path(checkpoint_dir)
+    snapshots_dir = Path(snapshots_dir)
+    snapshots_dir.mkdir(parents=True, exist_ok=True)
+    destination = snapshots_dir / checkpoint_dir.name
+    if destination.is_dir():
+        return destination
+
+    temporary = snapshots_dir / f".{checkpoint_dir.name}.{uuid.uuid4().hex}.tmp"
+    temporary.mkdir()
+    try:
+        for name in ("model.zip", "vec_normalize.pkl", STATE_FILENAME):
+            shutil.copyfile(checkpoint_dir / name, temporary / name)
+        os.replace(temporary, destination)
+    except BaseException:
+        shutil.rmtree(temporary, ignore_errors=True)
+        raise
+    return destination
+
+
 class TrainingCheckpointCallback(BaseCallback):
     def __init__(
         self,
@@ -123,12 +144,14 @@ class TrainingCheckpointCallback(BaseCallback):
         checkpoints_dir,
         run_config,
         keep_checkpoints,
+        snapshots_dir=None,
     ):
         super().__init__()
         self.checkpoint_frequency = checkpoint_frequency
         self.checkpoints_dir = Path(checkpoints_dir)
         self.run_config = run_config
         self.keep_checkpoints = keep_checkpoints
+        self.snapshots_dir = snapshots_dir
         self.next_checkpoint = None
 
     def _on_training_start(self):
@@ -139,13 +162,15 @@ class TrainingCheckpointCallback(BaseCallback):
         if self.num_timesteps < self.next_checkpoint:
             return True
 
-        save_checkpoint_bundle(
+        checkpoint = save_checkpoint_bundle(
             model=self.model,
             vec_env=self.training_env,
             checkpoints_dir=self.checkpoints_dir,
             run_config=self.run_config,
             keep_checkpoints=self.keep_checkpoints,
         )
+        if self.snapshots_dir is not None and self.num_timesteps < self.run_config["total_timesteps"]:
+            save_policy_snapshot(checkpoint, self.snapshots_dir)
         while self.next_checkpoint <= self.num_timesteps:
             self.next_checkpoint += self.checkpoint_frequency
         return True

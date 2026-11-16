@@ -43,6 +43,8 @@ def parse_args(argv=None):
     parser.add_argument("--final-eval-seed", type=int, default=500_000)
     parser.add_argument("--held-out-eval-episodes", type=int,
                         help="Episode count for the independent test; defaults to --eval-episodes.")
+    parser.add_argument("--record-plot-data", action="store_true", default=None,
+                        help="Save held-out rollout traces and, for sweeps, evaluate training snapshots afterwards.")
     parser.add_argument("--compare-checkpoint-step", type=int,
                         help="In a sweep, also test this fixed intermediate checkpoint in every variant.")
     parser.add_argument("--min-bc-success", type=float, default=0.5,
@@ -80,7 +82,7 @@ def parse_args(argv=None):
         parser.error("--bc-dir requires the original --demo-dir.")
     if args.held_out_eval_episodes is not None and args.held_out_eval_episodes < 1:
         parser.error("--held-out-eval-episodes must be positive.")
-    if args.bc_weights is not None:
+    if args.bc_weights is not None or args.record_plot_data:
         test_count = args.held_out_eval_episodes or args.eval_episodes
         if (args.eval_seed < args.final_eval_seed + test_count
                 and args.final_eval_seed < args.eval_seed + args.eval_episodes):
@@ -139,6 +141,8 @@ def training_arguments(args, demos, bc_dir, sac_dir, weight):
         # with one spare slot for an off-grid interruption checkpoint.
         keep = math.ceil((args.total_timesteps - args.compare_checkpoint_step) / checkpoint_frequency) + 2
         arguments.extend(["--keep-checkpoints", keep])
+    if args.record_plot_data and args.bc_weights is not None:
+        arguments.append("--keep-policy-snapshots")
     if args.resume:
         arguments.append("--resume")
     return arguments
@@ -156,7 +160,7 @@ def fixed_checkpoint(run_dir, state, step):
     return directory
 
 
-def evaluate_saved_policy(directory, dataset, count, seed, destination, allow_legacy=False):
+def evaluate_saved_policy(directory, dataset, count, seed, destination, allow_legacy=False, *, trace_dir=None):
     from robobutler.experiments.train_bc import SAC, VecNormalize, DummyVecEnv
     from robobutler.demos.demo_dataset import DemoSpaceEnv
     from robobutler.evaluation.policy_evaluation import evaluate_placements, policy_source
@@ -170,15 +174,37 @@ def evaluate_saved_policy(directory, dataset, count, seed, destination, allow_le
         if (summary["num_episodes"] != count or summary["start_seed"] != seed
                 or (saved_source != source and not (allow_legacy and saved_source is None))):
             raise ValueError(f"Saved evaluation inputs do not match: {destination}")
-        return summary
+        if trace_dir is None:
+            return summary
+        episodes = summary.get("episodes", [])
+        if len(episodes) == count and all(row.get("trace_path") and Path(row["trace_path"]).is_file()
+                                          for row in episodes):
+            return summary
 
     space_env = DummyVecEnv([lambda: DemoSpaceEnv(dataset.observations)])
     normalizer = VecNormalize.load(str(normalization_path), space_env)
     try:
         model = SAC.load(str(model_path), device="cpu")
-        return evaluate_placements(model, normalizer, count, seed, destination, source=source)
+        return evaluate_placements(model, normalizer, count, seed, destination, source=source,
+                                   trace_dir=trace_dir)
     finally:
         normalizer.close()
+
+
+def evaluate_training_snapshots(run_dir, state, dataset, args):
+    """Generate the same evaluation files as online checks, after all workers stop."""
+    final_step = state["num_timesteps"]
+    snapshot_root = run_dir / "policy_snapshots" / state["run_id"]
+    for directory in sorted(snapshot_root.glob("step_*")):
+        checkpoint = read_json(directory / "state.json")
+        step = checkpoint["num_timesteps"]
+        if (not checkpoint["complete"] or checkpoint["run_id"] != state["run_id"]
+                or directory.name != f"step_{step:012d}" or not 0 < step < final_step):
+            raise ValueError(f"Invalid deferred evaluation snapshot: {directory}")
+        evaluate_saved_policy(directory, dataset, args.eval_episodes, args.eval_seed,
+                              run_dir / f"evaluation_{step:012d}.json")
+    evaluate_saved_policy(run_dir, dataset, args.eval_episodes, args.eval_seed,
+                          run_dir / f"evaluation_{final_step:012d}.json")
 
 
 def run_pipeline(args):
@@ -273,6 +299,11 @@ def run_pipeline(args):
                 raise KeyboardInterrupt
             runs.append((weight, seed, run_dir, state))
 
+    if args.record_plot_data and sweep:
+        logging.info("Evaluating saved training policies on the validation starts before held-out testing.")
+        for _, _, run_dir, state in runs:
+            evaluate_training_snapshots(run_dir, state, dataset, args)
+
     test_count = args.held_out_eval_episodes or args.eval_episodes
     evaluations = []
     for weight, seed, run_dir, state in runs:
@@ -285,8 +316,10 @@ def run_pipeline(args):
         checkpoints.append(("final", run_dir))
         for checkpoint_name, checkpoint_dir in checkpoints:
             evaluation_path = run_dir / f"{checkpoint_name}_held_out_evaluation.json"
+            trace_options = ({"trace_dir": run_dir / f"{checkpoint_name}_held_out_traces"}
+                             if args.record_plot_data else {})
             metrics = evaluate_saved_policy(checkpoint_dir, dataset, test_count, args.final_eval_seed,
-                                            evaluation_path, allow_legacy)
+                                            evaluation_path, allow_legacy, **trace_options)
             logging.info("BC weight=%g | training seed=%d | %s: %d/%d placements, mean return %.2f",
                          weight, seed, checkpoint_name, metrics["success_count"], test_count, metrics["mean_return"])
             evaluations.append({
@@ -298,8 +331,11 @@ def run_pipeline(args):
     summary = {"status": "completed", "bc_evaluation": bc_evaluation, "sac_evaluations": evaluations}
     if sweep:
         summary["bc_weights"] = weights
+    if sweep or args.record_plot_data:
+        trace_options = ({"trace_dir": output / "bc_held_out_traces"} if args.record_plot_data else {})
         summary["bc_held_out_evaluation"] = evaluate_saved_policy(
-            bc_dir, dataset, test_count, args.final_eval_seed, output / "bc_held_out_evaluation.json"
+            bc_dir, dataset, test_count, args.final_eval_seed, output / "bc_held_out_evaluation.json",
+            **trace_options,
         )
     (output / "pipeline_results.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     logging.info("Pipeline complete. Results: %s", output / "pipeline_results.json")
