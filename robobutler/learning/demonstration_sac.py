@@ -12,6 +12,14 @@ from stable_baselines3.common.utils import polyak_update
 from robobutler.demos.demo_dataset import load_demos
 
 
+def actor_gradient_norm(loss, parameters):
+    """Measure a loss component without filling or changing optimizer gradients."""
+    gradients = torch.autograd.grad(loss, parameters, retain_graph=True, allow_unused=True)
+    # The BC loss does not depend on the actor's log-standard-deviation head.
+    norms = [gradient.detach().norm() for gradient in gradients if gradient is not None]
+    return torch.stack(norms).norm().item() if norms else 0.0
+
+
 def imitation_loss(actor, observations, actions):
     mean, _, _ = actor.get_action_dist_params(observations)
     predicted_translation = torch.tanh(mean[:, :3])
@@ -106,6 +114,7 @@ class DemonstrationSAC(SAC):
         self.bc_weight = bc_weight
         self.bc_anchor_steps = bc_anchor_steps
         self.actor_lr_scale = actor_lr_scale
+        self._last_gradient_log_bucket = None
         super().__init__(*args, **kwargs)
 
     def train(self, gradient_steps, batch_size=64):
@@ -127,6 +136,7 @@ class DemonstrationSAC(SAC):
             fraction_remaining = max(0.0, 1.0 - self.num_timesteps / self.bc_anchor_steps)
         weight = self.bc_weight * fraction_remaining
         actor_losses = []
+        sac_losses = []
         critic_losses = []
         bc_losses = []
         alphas = []
@@ -173,16 +183,32 @@ class DemonstrationSAC(SAC):
             ).min(dim=1, keepdim=True).values
             sac_loss = (alpha * log_probability - policy_values).mean()
             actor_loss = sac_loss
+            weighted_bc_loss = None
             if weight > 0:
                 demo_batch = self.replay_buffer.sample_demos(batch_size, self._vec_normalize_env)
                 bc_loss = imitation_loss(self.actor, demo_batch.observations, demo_batch.actions)
-                actor_loss = actor_loss + weight * bc_loss
+                weighted_bc_loss = weight * bc_loss
+                actor_loss = actor_loss + weighted_bc_loss
                 bc_losses.append(float(bc_loss.detach()))
+
+            # Scalar loss magnitudes don't measure how strongly each term
+            # pulls on the actor. Inspect gradients periodically without
+            # taking a separate optimizer step or drawing another batch.
+            log_bucket = self.num_timesteps // 2_000
+            if log_bucket != self._last_gradient_log_bucket:
+                parameters = tuple(parameter for parameter in self.actor.parameters()
+                                   if parameter.requires_grad)
+                sac_norm = actor_gradient_norm(sac_loss, parameters)
+                bc_norm = actor_gradient_norm(weighted_bc_loss, parameters) if weighted_bc_loss is not None else 0.0
+                self.logger.record("train/sac_actor_grad_norm", sac_norm)
+                self.logger.record("train/weighted_bc_actor_grad_norm", bc_norm)
+                self._last_gradient_log_bucket = log_bucket
 
             self.actor.optimizer.zero_grad()
             actor_loss.backward()
             self.actor.optimizer.step()
             actor_losses.append(float(actor_loss.detach()))
+            sac_losses.append(float(sac_loss.detach()))
             critic_losses.append(float(critic_loss.detach()))
 
             if update % self.target_update_interval == 0:
@@ -192,11 +218,14 @@ class DemonstrationSAC(SAC):
         self._n_updates += gradient_steps
         self.logger.record("train/n_updates", self._n_updates, exclude="tensorboard")
         self.logger.record("train/actor_loss", float(np.mean(actor_losses)))
+        self.logger.record("train/sac_actor_loss", float(np.mean(sac_losses)))
         self.logger.record("train/critic_loss", float(np.mean(critic_losses)))
         self.logger.record("train/ent_coef", float(np.mean(alphas)))
         self.logger.record("train/bc_anchor_weight", weight)
+        bc_loss_mean = float(np.mean(bc_losses)) if bc_losses else 0.0
+        self.logger.record("train/weighted_bc_actor_loss", weight * bc_loss_mean)
         if bc_losses:
-            self.logger.record("train/bc_anchor_loss", float(np.mean(bc_losses)))
+            self.logger.record("train/bc_anchor_loss", bc_loss_mean)
 
 
 def warm_up_critic(model, gradient_steps):

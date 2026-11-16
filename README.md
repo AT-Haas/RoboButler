@@ -366,10 +366,50 @@ coefficient of 0.01 is used throughout this experiment instead of vanilla
 SAC's automatic coefficient. These choices are configurable, not guarantees of
 improvement over BC.
 
-The initial BC policy participates in best-checkpoint selection. Fine-tuning
+### Ablate the direct BC loss during SAC
+
+Reuse the original BC model and its demos to compare the reference anchor
+(`10`), a weaker anchor (`3`), and no anchor (`0`) in one command:
+
+```powershell
+python -m robobutler.experiments.run_bc_sac --demo-dir out/bc_sac/demos --bc-dir out/bc_sac/bc --bc-weights 10 3 0 --start-seed 0 --num-seeds 1 --total-timesteps 100000 --compare-checkpoint-step 80000 --held-out-eval-episodes 50 --final-eval-seed 800000 --output-dir out/bc_anchor_ablation
+```
+
+Each variant starts from the **same BC actor and normalization**. The critic
+warm-up and persistent demo replay remain unchanged, including at weight `0`.
+Only the initial weight of the direct imitation loss changes; positive
+weights follow the same linear decay schedule. This is **not** vanilla SAC
+from scratch. With no `--bc-dir` the pipeline trains one shared BC actor
+before running the sweep.
+
+Variants train sequentially, with the same list of SAC training seeds in each.
+With the command above, the pipeline runs three 100,000-step trainings and
+then evaluates BC once and every variant's 80k and final policies on the same
+50 test starts. The BC gate still runs before training. In sweep mode,
+`--eval-freq` sets the checkpoint interval; the usual in-training placement
+checks are skipped so they don't need an extra MuJoCo environment while SAC
+is running. `--num-seeds 3` would run **nine** trainings; start with
+one seed as a pilot. Use a different output directory for different settings,
+or rerun the same command with `--resume` to continue an interrupted sweep.
+The results are in `pipeline_results.json`; each variant's checkpoints,
+TensorBoard logs, and evaluation files live under `variants/bc_weight_*/sac/`.
+
+TensorBoard records `train/sac_actor_loss` and `train/weighted_bc_actor_loss`
+separately. The sampled `train/sac_actor_grad_norm` and
+`train/weighted_bc_actor_grad_norm` compare the sizes of the two contributions
+with respect to the actor parameters **before** Adam. The scalar losses do
+not measure optimizer influence; the gradients can also point in different
+directions. These diagnostics do not add an optimizer step.
+
+The initial BC policy participates in best-checkpoint selection. Selection
+first maximizes stable-placement success rate, then mean raw episode return
+when success rates tie. Exact ties retain the earlier checkpoint. Fine-tuning
 can make a policy worse; a "best" checkpoint can therefore still be the BC
-warmstart rather than an improved SAC policy. The final checkpoint is retained
-separately so this is visible, not hidden by best-model selection.
+warmstart rather than an improved SAC policy. Evaluation files record the
+actual online training step and gradient-update count, so this is visible.
+The final checkpoint is retained separately.
+The gradient-update field is SAC's internal counter; it does not count the
+earlier supervised BC epochs or critic-only warmup.
 
 The 100,000 online steps are **per seed**; critic/BC gradient updates do not
 count towards that budget. Start with one seed to check the learning behavior.
@@ -431,6 +471,69 @@ BC can also be trained independently with `robobutler/experiments/train_bc.py`. 
 `robobutler/demos/demo_dataset.py`, `robobutler/learning/demonstration_sac.py`, and `robobutler/evaluation/policy_evaluation.py` keep data
 loading, RL-specific changes, and evaluation separate so each part can be
 tested without hiding the training logic in one large script.
+
+### Compare saved BC and SAC checkpoints without retraining
+
+For a completed pipeline with the 80,000-step checkpoint still available:
+
+```powershell
+python -m robobutler.experiments.compare_bc_sac --pipeline-dir out/bc_sac --output-dir out/bc_sac/comparison_v2 --num-episodes 50 --seed 600000
+```
+
+This evaluates BC, SAC at 80,000 steps, and final SAC on the original ten
+validation starts (300000-300009), selects with the rule above, and **then**
+evaluates all three on the same 50 new starts (600000-600049). The test results
+do not decide which checkpoint is selected. Change `--checkpoint-step` if
+another retained intermediate checkpoint is needed. This only selects among
+these three saved policies, not every historical training checkpoint.
+
+The original pipeline results and `best/` are preserved. The comparison writes:
+
+```text
+out/bc_sac/comparison_v2/
+  comparison_config.json             # seeds, evaluator and source-file hashes
+  comparison_results.json            # validation, test and paired comparisons
+  execution_settings.json            # process/thread scheduling
+  selected/
+    model.zip                        # validation-selected policy, copied here
+    vec_normalize.pkl
+    selection.json                   # rule, candidates, scores, training step
+    evaluation.json
+  bc/                                # same layout for sac_80000 and sac_final
+    validation.json
+    test.json
+    validation.log
+    test.log
+    validation_traces/               # numeric NPZ, one file per episode
+    test_traces/
+```
+
+Use the same command with `--resume` after interruption. Matching completed
+evaluations are reused; changed source files, evaluator code, seeds or episode
+counts require a new output directory. One simulator runs at a time by default
+to keep memory usage manageable. `--workers 3` is optional on machines with
+enough RAM, and this scheduling option can be changed when resuming.
+
+Rollouts still last 200 steps. The reported placement time is the start of the
+**final uninterrupted** success-without-grasp streak, in simulated seconds
+(20 control steps/second), and is averaged only over successful episodes.
+Transient placements do not count as final success. Failure summaries use
+grasp, lift (5 cm above the initial height after contact), transport, release,
+placement, retreat/settling, or loss of an earlier stable placement. These are
+geometric milestone diagnostics, not proof of a policy's internal failure
+cause. Per-step traces store post-action object/end-effector positions,
+actions, rewards and contact/success flags without pickle.
+
+Wilson 95% intervals describe uncertainty over evaluation starts for each
+fixed actor. Paired comparisons use identical seeds, and timing differences
+use only starts where both policies succeeded. Neither 50 evaluation starts
+nor these intervals replace multiple independent **training** seeds.
+
+To inspect the newly selected actor:
+
+```powershell
+python -m robobutler.evaluation.evaluate --model-path out/bc_sac/comparison_v2/selected/model.zip --normalization-path out/bc_sac/comparison_v2/selected/vec_normalize.pkl --render --num-episodes 3
+```
 
 Local implementation validation (not a multi-seed learning benchmark):
 
