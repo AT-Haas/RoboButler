@@ -8,7 +8,9 @@ import logging
 import os
 from pathlib import Path
 
-os.environ.setdefault("NUMBA_CACHE_DIR", str(Path(__file__).resolve().parent / "out/numba_cache"))
+from robobutler._paths import PROJECT_ROOT
+
+os.environ.setdefault("NUMBA_CACHE_DIR", str(PROJECT_ROOT / "out/numba_cache"))
 with redirect_stderr(StringIO()):
     try:
         __import__("gym")
@@ -20,7 +22,7 @@ from stable_baselines3.common.callbacks import BaseCallback
 
 
 def evaluate_placements(model, normalizer, num_episodes, start_seed, metrics_path):
-    from panda_env_builder import PandaEnvBuilder
+    from robobutler.env.panda_env_builder import PandaEnvBuilder
 
     # robosuite reset(seed) uses global NumPy. Evaluation must not change the
     # random stream that samples the training replay buffer afterwards.
@@ -148,7 +150,7 @@ class PlacementEvaluationCallback(BaseCallback):
 def main():
     from stable_baselines3 import SAC
     from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
-    from demo_dataset import DemoSpaceEnv, load_demos
+    from robobutler.demos.demo_dataset import DemoSpaceEnv, load_demos
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-path", type=Path, required=True)

@@ -209,3 +209,8 @@ __marimo__/
 # Local IDE and generated experiment artifacts
 .idea/
 out/
+
+scratch/
+
+# This is the simulator source package, not a virtual environment.
+!/robobutler/env/

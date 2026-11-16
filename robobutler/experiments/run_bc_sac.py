@@ -9,13 +9,13 @@ import subprocess
 import sys
 
 
-PROJECT_ROOT = Path(__file__).resolve().parent
+from robobutler._paths import PROJECT_ROOT
 
 
-def run_script(script, arguments):
+def run_module(module, arguments):
     # Use this interpreter (including its conda environment), never an
     # unrelated `python` that happens to appear first on PATH.
-    command = [sys.executable, str(PROJECT_ROOT / script)]
+    command = [sys.executable, "-m", module]
     command.extend(str(argument) for argument in arguments)
     environment = os.environ.copy()
     environment["PYTHONUNBUFFERED"] = "1"
@@ -93,7 +93,7 @@ def run_pipeline(args):
             already_recorded = json.loads(manifest.read_text(encoding="utf-8")).get("status") == "completed"
         if not already_recorded:
             logging.info("Stage 1/4: recording waypoint demonstrations.")
-            run_script("generate_waypoint_demos.py", [
+            run_module("robobutler.demos.generate_waypoint_demos", [
                 "--num-episodes", args.num_demos,
                 "--start-seed", args.demo_seed,
                 "--action-noise-std", 0.01,
@@ -104,7 +104,7 @@ def run_pipeline(args):
     bc_metrics = bc_dir / "bc_metrics.json"
     if not bc_metrics.is_file():
         logging.info("Stage 2/4: supervised training of the SAC actor.")
-        run_script("train_bc.py", [
+        run_module("robobutler.experiments.train_bc", [
             "--demo-dir", demos,
             "--output-dir", bc_dir,
             "--epochs", args.bc_epochs,
@@ -113,9 +113,9 @@ def run_pipeline(args):
         ])
 
     # Heavy imports are delayed so --help works without starting robosuite.
-    from train_bc import SAC, VecNormalize, DummyVecEnv
-    from demo_dataset import DemoSpaceEnv, load_demos
-    from policy_evaluation import evaluate_placements
+    from robobutler.experiments.train_bc import SAC, VecNormalize, DummyVecEnv
+    from robobutler.demos.demo_dataset import DemoSpaceEnv, load_demos
+    from robobutler.evaluation.policy_evaluation import evaluate_placements
 
     dataset = load_demos(demos)
     bc_summary = json.loads(bc_metrics.read_text(encoding="utf-8"))
@@ -167,7 +167,7 @@ def run_pipeline(args):
     ]
     if args.resume:
         training_arguments.append("--resume")
-    run_script("train.py", training_arguments)
+    run_module("robobutler.experiments.train", training_arguments)
 
     evaluations = []
     for seed in range(args.start_seed, args.start_seed + args.num_seeds):

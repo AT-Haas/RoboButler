@@ -129,13 +129,13 @@ that happens, copy
 Train one reproducible SAC run with seed 0:
 
 ```bash
-python train.py --model-type SAC --start-seed 0
+python -m robobutler.experiments.train --model-type SAC --start-seed 0
 ```
 
 Train the same configuration with five consecutive seeds:
 
 ```bash
-python train.py --model-type SAC --start-seed 0 --num-seeds 5
+python -m robobutler.experiments.train --model-type SAC --start-seed 0 --num-seeds 5
 ```
 
 Useful options include:
@@ -181,7 +181,7 @@ newest periodic checkpoint remains available.
 Continue interrupted runs for seeds 0, 1, and 2:
 
 ```bash
-python train.py \
+python -m robobutler.experiments.train \
   --model-type SAC \
   --start-seed 0 \
   --num-seeds 3 \
@@ -206,7 +206,7 @@ The default command evaluates the included best exploratory SAC checkpoint for
 100 episodes with a separate evaluation seed:
 
 ```bash
-python evaluate.py --num-episodes 100 --seed 10000
+python -m robobutler.evaluation.evaluate --num-episodes 100 --seed 10000
 ```
 
 It reports and saves:
@@ -219,7 +219,7 @@ Metrics are written to `out/evaluation_metrics.json`. To evaluate a newly
 trained seed:
 
 ```bash
-python evaluate.py \
+python -m robobutler.evaluation.evaluate \
   --model-path out/runs/sac_seed_0/model.zip \
   --normalization-path out/runs/sac_seed_0/vec_normalize.pkl \
   --num-episodes 100 \
@@ -229,18 +229,18 @@ python evaluate.py \
 Generate a GIF of the first episode:
 
 ```bash
-python evaluate.py --generate-gif --num-episodes 1
+python -m robobutler.evaluation.evaluate --generate-gif --num-episodes 1
 ```
 
 Open the interactive viewer:
 
 ```bash
-python evaluate.py --render --num-episodes 5
+python -m robobutler.evaluation.evaluate --render --num-episodes 5
 ```
 
 ## Waypoint demonstrations
 
-`generate_waypoint_demos.py` provides a reproducible geometric teacher for the
+`robobutler/demos/generate_waypoint_demos.py` provides a reproducible geometric teacher for the
 single-can task. It uses the same observation features, 4-dimensional actions,
 Panda OSC controller, and default 200-step time limit as SAC. It moves above the
 can, descends, closes the gripper, checks finger contact, lifts, transports,
@@ -250,7 +250,7 @@ retried once; lost grasps and blocked waypoints are reported as failures.
 Generate 10 attempted episodes with consecutive, explicitly reset seeds:
 
 ```bash
-python generate_waypoint_demos.py --num-episodes 10 --start-seed 100000 --output-dir out/waypoint_demos
+python -m robobutler.demos.generate_waypoint_demos --num-episodes 10 --start-seed 100000 --output-dir out/waypoint_demos
 ```
 
 Only successful episodes are saved by default. The manifest includes every
@@ -261,13 +261,13 @@ for debugging and `--debug` to log each waypoint transition. To watch a single
 episode interactively, use a new output directory:
 
 ```bash
-python generate_waypoint_demos.py --num-episodes 1 --start-seed 100000 --render --output-dir out/waypoint_preview
+python -m robobutler.demos.generate_waypoint_demos --num-episodes 1 --start-seed 100000 --render --output-dir out/waypoint_preview
 ```
 
 After checking the noiseless teacher, generate more varied demonstrations:
 
 ```bash
-python generate_waypoint_demos.py --num-episodes 100 --start-seed 101000 --action-noise-std 0.01 --output-dir out/waypoint_demos_noisy
+python -m robobutler.demos.generate_waypoint_demos --num-episodes 100 --start-seed 101000 --action-noise-std 0.01 --output-dir out/waypoint_demos_noisy
 ```
 
 `--num-episodes` counts attempts, not guaranteed successes. Translation noise is
@@ -326,7 +326,7 @@ Run the complete workflow from the project directory, in the `robo_butler`
 conda environment:
 
 ```powershell
-python run_bc_sac.py --num-demos 100 --bc-epochs 200 --num-seeds 1 --total-timesteps 100000 --output-dir out/bc_sac
+python -m robobutler.experiments.run_bc_sac --num-demos 100 --bc-epochs 200 --num-seeds 1 --total-timesteps 100000 --output-dir out/bc_sac
 ```
 
 The stages are:
@@ -344,7 +344,7 @@ The stages are:
 Train/validation splitting keeps entire demonstrations together (80/20).
 Observation statistics are fitted **only on training episodes**, then frozen
 for BC, replay sampling, online SAC, and evaluation. Rewards stay in the
-original task scale for this workflow. Vanilla `train.py` runs without the BC
+original task scale for this workflow. Vanilla `robobutler/experiments/train.py` runs without the BC
 options retain their previous normalization and algorithm settings.
 
 The demo buffer is separate from the online ring buffer. Each SAC batch uses
@@ -404,7 +404,7 @@ out/bc_sac/
 Success in this workflow means task success **without finger grasp for at
 least five final environment steps**, not merely a high shaped reward or a
 transient success flag. Evaluation contact checks are not policy inputs.
-The earlier `evaluate.py` reports whether task success was seen anywhere in
+The earlier `robobutler/evaluation/evaluate.py` reports whether task success was seen anywhere in
 an episode, so its success metric is not identical.
 
 After a SAC interruption, repeat the **same command and options** with
@@ -418,17 +418,17 @@ than restoring an optimizer mid-epoch.
 To reuse an already completed dataset and skip recording:
 
 ```powershell
-python run_bc_sac.py --demo-dir out/waypoint_validation_noisy --bc-epochs 200 --num-seeds 1 --total-timesteps 100000 --output-dir out/bc_sac_existing_demos
+python -m robobutler.experiments.run_bc_sac --demo-dir out/waypoint_validation_noisy --bc-epochs 200 --num-seeds 1 --total-timesteps 100000 --output-dir out/bc_sac_existing_demos
 ```
 
 Watch the best policy after training:
 
 ```powershell
-python evaluate.py --model-path out/bc_sac/sac/sac_seed_0/best/model.zip --normalization-path out/bc_sac/sac/sac_seed_0/best/vec_normalize.pkl --render --num-episodes 3
+python -m robobutler.evaluation.evaluate --model-path out/bc_sac/sac/sac_seed_0/best/model.zip --normalization-path out/bc_sac/sac/sac_seed_0/best/vec_normalize.pkl --render --num-episodes 3
 ```
 
-BC can also be trained independently with `train_bc.py`. The modules
-`demo_dataset.py`, `demonstration_sac.py`, and `policy_evaluation.py` keep data
+BC can also be trained independently with `robobutler/experiments/train_bc.py`. The modules
+`robobutler/demos/demo_dataset.py`, `robobutler/learning/demonstration_sac.py`, and `robobutler/evaluation/policy_evaluation.py` keep data
 loading, RL-specific changes, and evaluation separate so each part can be
 tested without hiding the training logic in one large script.
 
@@ -452,39 +452,31 @@ Local implementation validation (not a multi-seed learning benchmark):
 The final smoke-test manifest is `out/bc_sac_smoke_v3/pipeline_results.json`.
 Generated data, models and development test results remain excluded from Git.
 
-## Tests
-
-The lightweight wrapper tests do not start MuJoCo:
-
-```bash
-pytest -q
-```
-
 ## Repository structure
 
 ```text
-├── train.py                    # Multi-seed PPO/SAC training
-├── evaluate.py                 # Quantitative evaluation and visualization
-├── gymnasium_wrapper.py        # Observation, API, and action wrappers
-├── panda_env_builder.py        # robosuite environment construction
-├── training_checkpoint.py      # Atomic checkpoints and resume discovery
-├── waypoint_controller.py      # Feedback-based geometric demonstrator
-├── generate_waypoint_demos.py   # Seeded rollouts and numeric NPZ recording
-├── train_bc.py                  # Supervised SAC-actor warmstart
-├── demo_dataset.py              # Safe recording import and episode split
-├── demonstration_sac.py         # Persistent demo replay and BC anchor
-├── policy_evaluation.py         # Stable released-placement evaluation
-├── run_bc_sac.py                # End-to-end BC and SAC experiment
-├── gif_recorder_callback.py    # Evaluation GIF recording
-├── plot_learning_curve.py      # Exploratory learning-curve plotting
-├── tests/                      # Lightweight wrapper tests
-├── phase1_artifacts/
-│   ├── media/                  # Representative GIF and learning curves
-│   └── models/                 # Selected checkpoints and normalization data
-├── environment.yml
-├── requirements.txt
-└── LICENSE
+robobutler/
+  env/           Panda environment and Gymnasium wrappers
+  demos/         Waypoint teacher, recording, and dataset loading
+  learning/      Demonstration SAC, seeding, and checkpoints
+  evaluation/    Policy evaluation, placement metrics, and rendering
+  experiments/   Training and pipeline entry points
+scripts/         Plotting and other standalone utilities
+phase1_artifacts/  Published example models, plots, and GIFs
+out/             Generated runs, demo recordings, and figures (ignored)
+scratch/         Local prototypes (ignored)
 ```
+
+Run the module commands in this README from the repository root. The plotting
+utility, `python scripts/plot_learning_curve.py`, reads the historical run data
+and writes a figure to `out/figures/`. Curated examples stay in
+`phase1_artifacts/`.
+
+A few root Python modules are compatibility shims for saved Phase 1 model and
+replay-buffer files. New code imports from `robobutler` instead.
+
+If you have the local test suite, run `python -m pytest -q` from the repository
+root. These test files are not part of the public repository.
 
 ## Limitations and focused next steps
 

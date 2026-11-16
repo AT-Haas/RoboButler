@@ -16,7 +16,7 @@ FILES = {
 TITLE = "Exploratory learning curves (single runs)"
 X_LABEL = "Steps"
 Y_LABEL = "Mean Episode Reward"
-OUTPUT_FILENAME = "./phase1_artifacts/media/learning_curves.png"
+OUTPUT_FILENAME = "./out/figures/learning_curves.png"
 
 SMOOTHING_STEP_HORIZON = 30_000  # For smoother visualization
 X_LIMITS = (0, 1_000_000)

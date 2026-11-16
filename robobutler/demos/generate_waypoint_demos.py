@@ -11,12 +11,14 @@ import json
 import logging
 import os
 from pathlib import Path
+
+from robobutler._paths import PROJECT_ROOT, source_file
 import subprocess
 import sys
 
 import numpy as np
 
-from waypoint_controller import WaypointConfig, WaypointController
+from robobutler.demos.waypoint_controller import WaypointConfig, WaypointController
 
 LOGGER = logging.getLogger("waypoint_demos")
 
@@ -181,7 +183,7 @@ def save_episode(path, arrays, metadata):
 
 
 def _git_state():
-    root = Path(__file__).resolve().parent
+    root = PROJECT_ROOT
     try:
         sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
         dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=root, text=True))
@@ -197,7 +199,7 @@ def generate(args):
     output.mkdir(parents=True, exist_ok=True)
     # In sandboxed Windows sessions the package's own __pycache__ can be read-only.
     # Configure Numba before importing robosuite to avoid slow cache probing there.
-    os.environ.setdefault("NUMBA_CACHE_DIR", str(Path(__file__).resolve().parent / "out/numba_cache"))
+    os.environ.setdefault("NUMBA_CACHE_DIR", str(PROJECT_ROOT / "out/numba_cache"))
     os.environ.setdefault("MUJOCO_GL", "glfw")
     LOGGER.info("Loading robosuite; Numba cache: %s", os.environ["NUMBA_CACHE_DIR"])
     with redirect_stderr(StringIO()):
@@ -205,7 +207,7 @@ def generate(args):
             __import__("gym")  # optional legacy Gym banner during SB3 import
         except ImportError:
             pass
-    from panda_env_builder import PandaEnvBuilder
+    from robobutler.env.panda_env_builder import PandaEnvBuilder
 
     config = WaypointConfig(position_gain=args.position_gain, grasp_offset_z=args.grasp_offset_z)
     summary = {
@@ -216,9 +218,9 @@ def generate(args):
         "save_failures": args.save_failures, "git": _git_state(),
         "python_version": sys.version.split()[0],
         "source_sha256": {
-            name: hashlib.sha256((Path(__file__).resolve().parent / name).read_bytes()).hexdigest()
-            for name in ("waypoint_controller.py", "generate_waypoint_demos.py",
-                         "panda_env_builder.py", "gymnasium_wrapper.py")
+            source_file(module).name: hashlib.sha256(source_file(module).read_bytes()).hexdigest()
+            for module in ("robobutler.demos.waypoint_controller", "robobutler.demos.generate_waypoint_demos",
+                           "robobutler.env.panda_env_builder", "robobutler.env.gymnasium_wrapper")
         },
         "environment": {"name": "PickPlace", "robot": "Panda", "object": "can",
                         "single_object_mode": 2, "control_freq": 20, "reward_shaping": True},

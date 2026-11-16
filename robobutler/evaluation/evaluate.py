@@ -22,8 +22,8 @@ with redirect_stderr(StringIO()):
 from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
-from gif_recorder_callback import GifRecorderCallback
-from panda_env_builder import PandaEnvBuilder
+from robobutler.evaluation.gif_recorder_callback import GifRecorderCallback
+from robobutler.env.panda_env_builder import PandaEnvBuilder
 
 # robosuite may read the rendering backend before MUJOCO_GL takes effect.
 try:

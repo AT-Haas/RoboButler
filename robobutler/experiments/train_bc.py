@@ -11,7 +11,9 @@ import logging
 import os
 from pathlib import Path
 
-os.environ.setdefault("NUMBA_CACHE_DIR", str(Path(__file__).resolve().parent / "out/numba_cache"))
+from robobutler._paths import PROJECT_ROOT, source_file
+
+os.environ.setdefault("NUMBA_CACHE_DIR", str(PROJECT_ROOT / "out/numba_cache"))
 with redirect_stderr(StringIO()):
     try:
         __import__("gym")
@@ -24,8 +26,8 @@ from stable_baselines3 import SAC
 from stable_baselines3.common.utils import set_random_seed
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
-from demo_dataset import DemoSpaceEnv, load_demos
-from demonstration_sac import imitation_loss
+from robobutler.demos.demo_dataset import DemoSpaceEnv, load_demos
+from robobutler.learning.demonstration_sac import imitation_loss
 
 
 def fit_normalizer(dataset, train_indices):
@@ -165,9 +167,10 @@ def train_bc(args):
             "loss": "translation MSE plus binary open/close cross entropy",
             "history": history,
         }
-        for name in ("train_bc.py", "demo_dataset.py", "demonstration_sac.py"):
-            source = Path(__file__).resolve().parent / name
-            summary["source_sha256"][name] = hashlib.sha256(source.read_bytes()).hexdigest()
+        for module in ("robobutler.experiments.train_bc", "robobutler.demos.demo_dataset",
+                       "robobutler.learning.demonstration_sac"):
+            source = source_file(module)
+            summary["source_sha256"][source.name] = hashlib.sha256(source.read_bytes()).hexdigest()
         (output / "bc_metrics.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
         logging.info("Saved BC actor from epoch %d to %s", best_epoch, output)
         return summary

@@ -7,8 +7,10 @@ import logging
 import os
 from pathlib import Path
 
+from robobutler._paths import PROJECT_ROOT
+
 os.environ["MUJOCO_GL"] = "glfw"
-os.environ.setdefault("NUMBA_CACHE_DIR", str(Path(__file__).resolve().parent / "out/numba_cache"))
+os.environ.setdefault("NUMBA_CACHE_DIR", str(PROJECT_ROOT / "out/numba_cache"))
 
 # Stable-Baselines3 probes the optional legacy Gym package during import. Gym
 # prints a deprecation banner even though this project exclusively uses
@@ -24,14 +26,14 @@ from stable_baselines3.common.callbacks import CallbackList
 from stable_baselines3.common.utils import set_random_seed
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
 
-from panda_env_builder import PandaEnvBuilder
-from seed_utils import (
+from robobutler.env.panda_env_builder import PandaEnvBuilder
+from robobutler.learning.seed_utils import (
     ENV_SEED_SCHEME,
     ENV_SEED_STRIDE,
     environment_seed,
     seed_vector_env,
 )
-from training_checkpoint import (
+from robobutler.learning.training_checkpoint import (
     TrainingCheckpointCallback,
     create_run_id,
     find_latest_checkpoint,
@@ -219,7 +221,7 @@ def prepare_run_config(args, seed, run_dir):
         "use_single_object": args.use_single_object,
     }
     if args.bc_model is not None:
-        from demo_dataset import load_demos
+        from robobutler.demos.demo_dataset import load_demos
 
         # Refuse to resume with a different dataset or warmstart checkpoint.
         # Paths alone are not enough: a file may have changed in place.
@@ -286,7 +288,7 @@ def prepare_run_config(args, seed, run_dir):
 
 def build_bc_warmstart(args, base_vec_env, tensorboard_dir, seed):
     """Copy only the learned actor; the SAC critic starts from scratch."""
-    from demonstration_sac import DemonstrationSAC, DemoReplayBuffer, warm_up_critic
+    from robobutler.learning.demonstration_sac import DemonstrationSAC, DemoReplayBuffer, warm_up_critic
 
     try:
         vec_env = VecNormalize.load(str(args.bc_normalization), base_vec_env)
@@ -337,7 +339,7 @@ def train_seed(args, seed):
     torch.set_num_threads(args.torch_threads)
     is_warmstart = args.bc_model is not None
     if is_warmstart:
-        from demonstration_sac import DemonstrationSAC
+        from robobutler.learning.demonstration_sac import DemonstrationSAC
     run_name = f"{args.model_type.lower()}_seed_{seed}"
     run_dir = args.output_dir / run_name
     monitor_dir = run_dir / "monitor"
@@ -441,7 +443,7 @@ def train_seed(args, seed):
         )
         callbacks.append(checkpoint_callback)
     if args.eval_freq > 0:
-        from policy_evaluation import PlacementEvaluationCallback
+        from robobutler.evaluation.policy_evaluation import PlacementEvaluationCallback
 
         callbacks.append(PlacementEvaluationCallback(
             output_dir=run_dir,
