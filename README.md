@@ -1,645 +1,357 @@
-# RoboButler: State-Based Pick-and-Place with PPO and SAC
+# RoboButler: Pick-and-Place from Scripted Demonstrations and SAC Fine-Tuning
 
-RoboButler is an exploratory reinforcement-learning implementation project for
-robotic manipulation with [robosuite](https://robosuite.ai/) and
-[Stable-Baselines3](https://stable-baselines3.readthedocs.io/). It trains a
-Franka Panda robot to pick up a can and place it in the correct bin.
+A simulated Franka Panda learns to pick up a can and place it in the correct bin
+([robosuite](https://robosuite.ai/) `PickPlace`). A scripted waypoint teacher records
+100 demonstrations, behavior cloning (BC) turns them into a policy, and Soft
+Actor-Critic (SAC) fine-tunes that policy online. During fine-tuning, the
+demonstrations stay in the replay data and a decaying BC loss keeps the actor close to
+them. Every result comes from three independent training runs and is measured on start
+states that were never used for training or model selection.
 
-The project focuses on building and evaluating a complete RL pipeline rather
-than proposing a novel learning algorithm. It includes custom Gymnasium
-wrappers, parallel training, reproducible multi-seed runs, saved artifacts, and
-quantitative evaluation.
+The project is about building and evaluating a complete robot-learning pipeline
+carefully in simulation, not about proposing a new algorithm.
 
-## Task setup
+<p align="center"><img src="results/media/bc_sac_policy.gif" width="384" alt="Fine-tuned policy placing the can"></p>
 
-- Environment: robosuite `PickPlace`
-- Robot: Franka Panda
-- Observation: end-effector position, gripper state, object pose, and engineered relative features
-- Action space: 4-DoF translation and gripper command
-- Algorithms: PPO and SAC
-- Training: `SubprocVecEnv` with observation and reward normalization
-- Reward: robosuite's shaped reward (`reward_shaping=True`)
+## Key results
 
-## Example trajectory
+- **BC already solves the task in this setting.** Trained on 100 scripted
+  demonstrations, BC places the can stably from **98.3 ± 2.1 %** of 100 unseen start
+  states.
+- **SAC fine-tuning makes the policy faster, not more successful.** The
+  validation-selected fine-tuned policies keep the success rate (**98.7 ± 2.3 %**) and
+  place the can after **5.3 s instead of 7.1 s**, using at most 100k online steps.
+- **The BC loss during fine-tuning is essential.** Without it, all three runs lost the
+  warm start within the first 1,000 online steps (0 % validation success). One run
+  recovered fully and two only partially. Their final policies place the can in
+  **64.7 ± 31.0 %** of held-out episodes, compared with **93.3 ± 6.1 %** with the BC
+  loss.
+- **SAC from scratch is slow and seed-dependent.** With the same observations and
+  actions, it reaches 6.3 ± 11.0 % after 100k steps and **46.3 ± 44.6 % after 400k
+  steps**. One of three runs never placed the can.
+- **Late fine-tuning is fragile.** Validation success starts to drop after 60k steps,
+  when the decaying BC weight has fallen below 4. The final 100k-step policies are
+  worse (90.3 ± 4.9 %) than the validation-selected ones, so checkpoint selection
+  matters.
 
-One of the SAC training runs learned a successful pick-and-place trajectory:
+## Task
 
-![Franka Panda pick-and-place trajectory](phase1_artifacts/media/pickplace_can_eval.gif)
+| | |
+|---|---|
+| Environment | robosuite 1.5.1 `PickPlace` with a single object (the can), MuJoCo 3.3.7 |
+| Robot and control | Franka Panda with an operational-space controller at 20 Hz, 200-step episodes (10 s) |
+| Observation | end-effector position, finger joint positions, can position, plus the end-effector → can and can → target-bin vectors and distances |
+| Action | 3-D end-effector translation and an open/close gripper command, with the gripper always pointing down |
+| Reward | robosuite's shaped reward (`reward_shaping=True`) |
+| Success | the episode ends with at least 5 consecutive steps of robosuite task success while the fingers no longer grasp the can |
 
-## Exploratory training results
+The setup is state-based, so the can and bin positions come straight from the simulator.
 
-Both PPO and SAC reliably acquired partial behaviors such as grasping or
-lifting in the exploratory runs. Full placement was considerably less stable.
-Two of seven SAC training attempts with different configurations produced
-placement behavior; this is an exploratory observation, not a statistically
-estimated success rate.
+## Method
 
-![Exploratory PPO and SAC learning curves](phase1_artifacts/media/learning_curves.png)
+```mermaid
+flowchart LR
+    T[Scripted waypoint teacher] -->|100 successful episodes| D[(Demonstrations)]
+    D --> BC[Behavior cloning<br/>of the SAC actor]
+    BC -->|actor and frozen<br/>observation statistics| F[SAC fine-tuning<br/>up to 100k online steps]
+    D -->|half of every batch| F
+    F --> S[Checkpoint selection<br/>on 10 validation starts]
+    S --> E[Held-out evaluation<br/>on 100 unseen starts]
+```
 
-The plotted curves are representative single runs with different experimental
-configurations. They do not include confidence intervals and should not be
-interpreted as a general performance comparison between PPO and SAC.
+1. **Scripted teacher.** A waypoint controller moves above the can, descends, closes
+   the gripper (one retry if the grasp misses), lifts, transports, lowers, releases and
+   retreats. It reads simulator state and adds small Gaussian action noise
+   (σ = 0.01). It succeeded in all 400 attempts across the four demonstration sets used
+   here.
+2. **Behavior cloning.** BC trains the SAC actor itself, with mean squared error for the
+   translation and binary cross-entropy for the gripper command. It trains on 80 of
+   the 100 demonstration episodes and stops early when the imitation loss on the other
+   20 stops improving. Observations are normalized with statistics from the 80
+   training episodes, and these stay fixed during SAC fine-tuning and evaluation, so
+   the BC actor always sees its inputs on the same scale.
+3. **SAC fine-tuning.** The actor starts from BC, while the critic is new and receives
+   500 critic-only updates before any interaction. Every batch is half demonstrations and
+   half online transitions, kept in separate buffers so that online data never
+   overwrites the demonstrations. This is the symmetric sampling of RLPD
+   ([Ball et al., 2023](https://arxiv.org/abs/2302.02948)). Unlike RLPD, the actor
+   loss also contains a BC term whose weight decays linearly from 10 to 0 over 100k
+   steps. The actor learning rate is 10× lower than the critic's (3e-5 vs 3e-4), and
+   the entropy coefficient is fixed at 0.01.
+4. **Checkpoint selection.** Every 20k steps the policy is evaluated on 10 fixed
+   validation starts. The checkpoint with the highest success rate is kept (ties
+   broken by return). The BC policy is itself a candidate.
 
-| Run   | Observed behavior | Exploratory outcome |
-|-------|-------------------|---------------------|
-| SAC 1 | Lifting           | Did not learn placement |
-| SAC 2 | Lift and place    | Placement emerged after roughly 800k steps |
-| SAC 3 | Lift and place    | Placement emerged earlier, but remained seed-sensitive |
-| PPO 1 | Grasping          | Repeatedly pushed the can into the table |
-| PPO 2 | Lifting           | Stable partial behavior, no placement |
+**Baseline.** SAC from scratch uses the same observations and actions with standard
+Stable-Baselines3 SAC settings (automatic entropy tuning, running observation and
+reward normalization, 10k random-action steps before learning starts) and 400k online
+steps per run.
 
-The original robosuite study also reports that SAC makes only slow progress in
-long-horizon tasks such as PickPlace:
+## Results
 
-> “The SAC algorithm is able to solve three of the nine environments, including
-> Block Lifting, Door Opening, and Two Arm Peg-in-Hole, while making slow
-> progress in the other environments, which requires intelligent exploration
-> in longer task horizons.”
+### Main comparison
 
-Yu et al., 2020,
-[“robosuite: A Modular Simulation Framework and Benchmark for Robot Learning”](https://arxiv.org/abs/2009.12293)
+100 held-out start states (seeds 900000–900099), three training runs per row.
 
-The results in this repository show that SAC can occasionally reach placement
-under the simplified state and action representation. A systematic multi-seed
-evaluation is required before drawing broader conclusions.
+![Held-out comparison of BC, BC + SAC and SAC from scratch](results/figures/summary_held_out.png)
 
-## Wrapper stack
+| Policy | Online steps | Stable placements | Time to placement |
+|---|---|---|---|
+| BC only | 0 | 98.3 ± 2.1 % | 7.13 ± 0.13 s |
+| BC + SAC, validation-selected | 60k–100k | **98.7 ± 2.3 %** | 5.34 ± 0.72 s |
+| BC + SAC, final | 100k | 90.3 ± 4.9 % | **4.91 ± 0.02 s** |
+| SAC from scratch | 100k | 6.3 ± 11.0 % | 6.16 s (1 run) |
+| SAC from scratch | 400k | 46.3 ± 44.6 % | 4.96 ± 1.09 s (2 runs) |
 
-### `RobosuiteGymnasiumAdapter`
+Time to placement is averaged over successful episodes only. The three BC and
+BC + SAC runs are fully independent. Each recorded its own demonstrations, trained its
+own BC policy and fine-tuned it with its own SAC seed (3, 4 or 5).
 
-Converts the robosuite API into a Gymnasium environment, selects state keys,
-flattens observations, and exposes task success in the episode information.
+Over training, on the 10 validation starts. Step 0 is the BC policy for BC + SAC and
+the untrained policy for SAC from scratch. After that, BC + SAC was evaluated every 20k
+steps and SAC from scratch every 100k steps from saved snapshots. Bands show ± 1 SD
+across the three runs.
 
-### `RelativePositionWrapper`
+![Validation placement rate and return of BC + SAC and SAC from scratch](results/figures/learning_curves.png)
 
-Adds task-relevant geometric features to the observation:
+Because BC is already at the ceiling, fine-tuning shows up in speed rather than in the
+placement rate. The return keeps rising while the placement rate stays flat, and the
+time to placement drops by 25 % (selected checkpoints) to 31 % (final checkpoints).
+Most failures of the final checkpoints are missed grasps (20 of 29 failed episodes). When SAC from scratch succeeds it is fast as well, but
+whether it succeeds at all depends strongly on the seed (89, 50 and 0 placements out
+of 100). This agrees with the robosuite benchmark, where SAC from scratch made only
+slow progress on the longer-horizon tasks
+([Zhu et al., 2020](https://arxiv.org/abs/2009.12293)).
 
-- end-effector-to-object vector and distance;
-- object-to-target-bin vector and distance.
+The three policies side by side and in sync, all on the same typical held-out start
+(seed 900052). The scratch run is seed 5.
 
-These are observation features for the actor and critic; they do not add a new
-reward term. The target-bin position is read from simulator state, so the setup
-is state-based and uses privileged geometric information unavailable to a
-vision-only real-world agent.
+![BC, BC + SAC and SAC from scratch side by side](results/media/policies_side_by_side.gif)
 
-### `ActionTo4DoFWrapper`
+On this start, the fine-tuned policy picks the can up earlier, lifts it higher and gets
+it into the bin about two seconds before BC.
 
-Maps translation plus a gripper command to robosuite's 7-dimensional action.
-End-effector rotation is fixed to a top-down orientation, which reduces the
-exploration problem but also limits the range of possible grasps.
+![BC and BC + SAC on the same start state](results/figures/matched_rollout.png)
 
-## Installation
+### Ablation of the BC loss during fine-tuning
 
-Python 3.11 is recommended.
+Both variants start from the same BC policy and differ only in the initial BC weight.
+The critic warm-up and the 50 % demonstration replay are identical. SAC seeds 0–2,
+final policies evaluated on 50 held-out starts (810000–810049).
 
-### Conda
+| BC weight | Validation success after 1k steps | Final policy, held-out |
+|---|---|---|
+| 10 → 0 (default) | 100 % in all runs | **93.3 ± 6.1 %** |
+| 0 | 0 % in all runs | 64.7 ± 31.0 % |
+
+The curves show the same 10 validation starts as above, over the course of fine-tuning.
+
+![Validation placement rate and return with and without the BC term](results/figures/bc_weight_ablation.png)
+
+Without the BC term, the actor loses the demonstrated behavior almost immediately,
+even though half of every batch still consists of demonstrations, probably because it
+follows the gradients of a freshly initialized critic. This resembles the performance
+drop at the start of online fine-tuning reported in offline-to-online RL
+([Nakamoto et al., 2023](https://arxiv.org/abs/2303.05479)). Only one of the three
+runs recovered completely by 100k steps.
+
+## Evaluation protocol
+
+- **Success.** Every episode runs for the full 200 steps (10 s). It counts as a success
+  only if it ends with at least 5 consecutive steps of robosuite task success while the
+  fingers no longer grasp the can.
+- **Time to placement.** The start of that final success streak, in simulated seconds.
+- **Separate start states.** Demonstrations, validation (300000–300009) and the
+  held-out tests (900000–900099, ablation 810000–810049) use separate seed ranges.
+  Checkpoints are selected on the validation starts only, so the held-out starts never
+  influence the selection.
+- **Deterministic policies.** Evaluation uses the mean action.
+- **Uncertainty.** ± is the sample standard deviation across the three training runs.
+  It describes run-to-run variability and is not a confidence interval.
+
+## Reproduce
+
+<details>
+<summary>Install, watch a trained policy and rerun all experiments</summary>
+
+All commands run from the repository root.
+
+### Install
+
+Requires Python 3.11.
 
 ```bash
 git clone https://github.com/AT-Haas/RoboButler.git
 cd RoboButler
-conda env create -f environment.yml -n robo_butler
-conda activate robo_butler
-```
-
-### `venv` and pip
-
-Windows:
-
-```powershell
-py -3.11 -m venv venv
-.\venv\Scripts\activate
+python3.11 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Linux/macOS:
+On Windows, robosuite 1.5.1 sometimes can't find `mujoco.dll`. Copying it from
+`site-packages/mujoco/` to `site-packages/robosuite/utils/` fixes that.
 
-```bash
-python3.11 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-```
+### Watch a trained policy
 
-On some Windows installations, robosuite may fail to locate `mujoco.dll`. If
-that happens, copy
-`<environment>/Lib/site-packages/mujoco/bin/mujoco.dll` to
-`<environment>/Lib/site-packages/robosuite/utils/`.
-
-## Training
-
-Train one reproducible SAC run with seed 0:
-
-```bash
-python -m robobutler.experiments.train --model-type SAC --start-seed 0
-```
-
-Train the same configuration with five consecutive seeds:
-
-```bash
-python -m robobutler.experiments.train --model-type SAC --start-seed 0 --num-seeds 5
-```
-
-Useful options include:
-
-```text
---model-type {SAC,PPO}
---start-seed 0
---num-seeds 5
---total-timesteps 2000000
---num-envs 2
---checkpoint-freq 100000
---keep-checkpoints 2
---resume
---use-single-object / --no-use-single-object
---output-dir out/runs
-```
-
-Each seed is stored separately:
-
-```text
-out/runs/sac_seed_0/
-├── config.json
-├── model.zip
-├── vec_normalize.pkl
-├── training_state.json
-├── checkpoints/
-│   └── <run-id>/
-│       └── step_000001000000/
-│           ├── model.zip
-│           ├── vec_normalize.pkl
-│           ├── replay_buffer.pkl
-│           └── state.json
-├── monitor/
-└── tensorboard/
-```
-
-By default, a complete resumable checkpoint is saved every 100,000 environment
-steps and the two newest checkpoints are retained. SAC checkpoints include the
-replay buffer as well as the policy and normalization statistics. Pressing
-`Ctrl+C` also writes a resumable checkpoint before exiting; after a crash, the
-newest periodic checkpoint remains available.
-
-Continue interrupted runs for seeds 0, 1, and 2:
-
-```bash
-python -m robobutler.experiments.train \
-  --model-type SAC \
-  --start-seed 0 \
-  --num-seeds 3 \
-  --total-timesteps 1000000 \
-  --resume
-```
-
-`--total-timesteps` is the target total per seed, not the number of additional
-steps after resuming. The algorithm, environment count, seed, and object setup
-must match the original run. With the default one-million-transition replay
-buffer, one SAC checkpoint is approximately 150 MB in this setup, so retaining
-two requires roughly 300 MB. Runs created before checkpoint support do not
-contain a saved SAC replay buffer and therefore cannot be resumed safely.
-
-The seed controls Python, NumPy, PyTorch, Stable-Baselines3, and the individual
-environment processes. Exact bitwise reproducibility can still depend on the
-MuJoCo, PyTorch, operating-system, and hardware versions.
-
-## Quantitative evaluation
-
-The default command evaluates the included best exploratory SAC checkpoint for
-100 episodes with a separate evaluation seed:
-
-```bash
-python -m robobutler.evaluation.evaluate --num-episodes 100 --seed 10000
-```
-
-It reports and saves:
-
-- task success count and success rate;
-- mean and standard deviation of unnormalized episode returns;
-- per-episode returns and success flags.
-
-Metrics are written to `out/evaluation_metrics.json`. To evaluate a newly
-trained seed:
+`pretrained/` contains the three validation-selected BC + SAC policies from the main
+comparison (seeds 3, 4 and 5). No training is needed.
 
 ```bash
 python -m robobutler.evaluation.evaluate \
-  --model-path out/runs/sac_seed_0/model.zip \
-  --normalization-path out/runs/sac_seed_0/vec_normalize.pkl \
-  --num-episodes 100 \
-  --seed 10000
+  --model-path pretrained/bc_sac_seed3/model.zip \
+  --normalization-path pretrained/bc_sac_seed3/vec_normalize.pkl \
+  --render --num-episodes 3 --seed 900000
 ```
 
-Generate a GIF of the first episode:
+Replace `--render --num-episodes 3` with `--generate-gif --num-episodes 1` to write a
+GIF to `out/media/`. This quick evaluator counts an episode as a success if robosuite
+reports success at any step, which is more lenient than the metric used above.
+
+### Run the experiments
+
+The published results come from commit `fc909b6`, trained on CPU (PyTorch 2.9.1, two
+environment processes). One BC + SAC pipeline took about 2 hours, and one 400k-step
+SAC run from scratch about 4.5–5 hours. Every run directory records its configuration,
+seeds, package versions, file hashes and Git commit.
 
 ```bash
-python -m robobutler.evaluation.evaluate --generate-gif --num-episodes 1
+# Main comparison: three independent demonstrations -> BC -> SAC pipelines
+python -m robobutler.experiments.run_bc_sac --demo-seed 104000 --bc-seed 3 --start-seed 3 \
+  --held-out-eval-episodes 100 --final-eval-seed 900000 --record-plot-data --output-dir out/full_pipeline_rep0
+python -m robobutler.experiments.run_bc_sac --demo-seed 105000 --bc-seed 4 --start-seed 4 \
+  --held-out-eval-episodes 100 --final-eval-seed 900000 --record-plot-data --output-dir out/full_pipeline_rep1
+python -m robobutler.experiments.run_bc_sac --demo-seed 106000 --bc-seed 5 --start-seed 5 \
+  --held-out-eval-episodes 100 --final-eval-seed 900000 --record-plot-data --output-dir out/full_pipeline_rep2
+
+# Ablation: one shared BC policy, SAC seeds 0-2, BC weight 10 (default) vs 0
+python -m robobutler.experiments.run_bc_sac --demo-seed 101000 --bc-seed 0 --start-seed 0 --num-seeds 3 \
+  --held-out-eval-episodes 50 --final-eval-seed 810000 --record-plot-data --output-dir out/anchor_w10
+python -m robobutler.experiments.run_bc_sac --demo-dir out/anchor_w10/demos --bc-dir out/anchor_w10/bc \
+  --bc-weight 0 --start-seed 0 --num-seeds 3 \
+  --held-out-eval-episodes 50 --final-eval-seed 810000 --record-plot-data --output-dir out/anchor_w0
+
+# Baseline: SAC from scratch, 400k steps per seed
+python -m robobutler.experiments.train --model-type SAC --start-seed 3 --num-seeds 3 \
+  --total-timesteps 400000 --keep-policy-snapshots --output-dir out/sac_scratch
 ```
 
-Open the interactive viewer:
+Everything else uses the defaults, which are 100 demonstrations, up to 200 BC epochs,
+100k SAC steps and validation every 20k steps. For the published ablation, seed 0 and seeds 1–2 were
+run as two invocations with the same seeds. To continue an interrupted run, repeat its
+command with `--resume`. Scratch seed 4 was resumed this way at step 279,598 after
+MuJoCo ran out of memory in a worker.
+
+The pipelines evaluate BC and SAC on the held-out starts themselves, while the scratch
+runs only save snapshots that `report_scratch_sac.py` evaluates afterwards. The
+reports combine the three runs of each experiment, and the last command draws the
+README figures from them.
 
 ```bash
-python -m robobutler.evaluation.evaluate --render --num-episodes 5
+python scripts/plot_bc_sac_multiseed.py --full-pipeline --seeds 3 4 5 \
+  --pipeline-dirs out/full_pipeline_rep0 out/full_pipeline_rep1 out/full_pipeline_rep2 \
+  --output-dir out/full_pipeline_report
+python scripts/plot_bc_sac_multiseed.py --pipeline-dirs out/anchor_w10 --seeds 0 1 2 --output-dir out/anchor_w10_report
+python scripts/plot_bc_sac_multiseed.py --pipeline-dirs out/anchor_w0 --seeds 0 1 2 --output-dir out/anchor_w0_report
+python scripts/report_scratch_sac.py --runs-dir out/sac_scratch --seeds 3 4 5 \
+  --compare-checkpoint-step 100000 --output-dir out/sac_scratch_report
+python scripts/plot_readme_figures.py --runs-dir out --output-dir out/figures
 ```
 
-## Waypoint demonstrations
+Without `--runs-dir`, `plot_readme_figures.py` redraws the figures from the result
+files in `results/data/`.
 
-`robobutler/demos/generate_waypoint_demos.py` provides a reproducible geometric teacher for the
-single-can task. It uses the same observation features, 4-dimensional actions,
-Panda OSC controller, and default 200-step time limit as SAC. It moves above the
-can, descends, closes the gripper, checks finger contact, lifts, transports,
-lowers, opens, retreats, and checks stable task success. A missed grasp can be
-retried once; lost grasps and blocked waypoints are reported as failures.
-
-Generate 10 attempted episodes with consecutive, explicitly reset seeds:
+The side-by-side GIF records held-out start 900052 with the BC and BC + SAC policies of
+the first pipeline and the final scratch policy of seed 5, then cuts and syncs the
+three recordings.
 
 ```bash
-python -m robobutler.demos.generate_waypoint_demos --num-episodes 10 --start-seed 100000 --output-dir out/waypoint_demos
+python -m robobutler.evaluation.evaluate --model-path out/full_pipeline_rep0/bc/model.zip \
+  --normalization-path out/full_pipeline_rep0/bc/vec_normalize.pkl --generate-gif --num-episodes 1 --seed 900052
+mv out/media/pickplace_can_eval.gif out/media/bc.gif
+python -m robobutler.evaluation.evaluate --model-path out/full_pipeline_rep0/sac/sac_seed_3/best/model.zip \
+  --normalization-path out/full_pipeline_rep0/sac/sac_seed_3/best/vec_normalize.pkl --generate-gif --num-episodes 1 --seed 900052
+mv out/media/pickplace_can_eval.gif out/media/bc_sac.gif
+python -m robobutler.evaluation.evaluate --model-path out/sac_scratch/sac_seed_5/model.zip \
+  --normalization-path out/sac_scratch/sac_seed_5/vec_normalize.pkl --generate-gif --num-episodes 1 --seed 900052
+mv out/media/pickplace_can_eval.gif out/media/scratch_sac.gif
+python scripts/make_side_by_side_gif.py --output out/figures/policies_side_by_side.gif
 ```
 
-Only successful episodes are saved by default. The manifest includes every
-attempt, failure reasons, success rate, controller parameters, episode seeds,
-package versions, and the Git commit/dirty state. The output directory must be
-empty, so existing datasets are never silently replaced. Use `--save-failures`
-for debugging and `--debug` to log each waypoint transition. To watch a single
-episode interactively, use a new output directory:
+</details>
 
-```bash
-python -m robobutler.demos.generate_waypoint_demos --num-episodes 1 --start-seed 100000 --render --output-dir out/waypoint_preview
-```
-
-After checking the noiseless teacher, generate more varied demonstrations:
-
-```bash
-python -m robobutler.demos.generate_waypoint_demos --num-episodes 100 --start-seed 101000 --action-noise-std 0.01 --output-dir out/waypoint_demos_noisy
-```
-
-`--num-episodes` counts attempts, not guaranteed successes. Translation noise is
-sampled from a dedicated RNG per episode; start-state randomization supplies
-additional variation. `--max-episode-steps` can be increased for diagnostics,
-but doing so changes the horizon compared with the SAC baseline. The generator
-configures a writable Numba cache under `out/numba_cache` before loading
-robosuite; an explicitly set `NUMBA_CACHE_DIR` takes precedence.
-
-Each `.npz` can be loaded without pickle:
-
-```python
-import json
-import numpy as np
-
-with np.load("out/waypoint_demos/episode_0000_seed_100000.npz", allow_pickle=False) as demo:
-    obs = {key[4:]: demo[key] for key in demo.files if key.startswith("obs/")}
-    actions = demo["actions"]
-    metadata = json.loads(demo["metadata_json"].item())
-    # Transition t: obs[key][t], actions[t], obs[key][t + 1]
-```
-
-There are T actions/rewards and T+1 observations. Arrays `terminated` and
-`truncated` retain the actual Gymnasium flags; stopping the teacher after a
-successful placement does not invent an environment terminal. Per-step
-`grasped`, `success`, and `phases` arrays aid debugging. Observations and rewards
-are unnormalized; later SAC replay-buffer loading or actor imitation must
-handle normalization explicitly.
-
-This teacher uses privileged simulator geometry and finger contact. It is a
-scripted baseline and demonstration source, not a learned policy or a
-vision-based robot controller. Success requires release, retreat, and at least
-five final success checks without finger grasp. Its rollouts end after that
-confirmation, so episode returns cannot be compared directly to SAC rollouts
-that always run for 200 steps. No simulator state is teleported or reward
-function changed.
-
-Local validation of the scripted teacher (robosuite 1.5.1 / MuJoCo 3.3.7):
-
-| Episode seeds | Action noise std | Stable placements | Episode lengths |
-|---------------|------------------|-------------------|-----------------|
-| 0-19 | 0 | 20/20 | 148-183 steps |
-| 100100-100119 | 0.01 | 20/20 | 137-183 steps |
-
-Seeds 0 and 1 were also repeated in a fresh process, with exactly identical
-saved observations, actions, rewards, and phase arrays on this machine. These
-are validation results for a privileged scripted teacher, not SAC learning
-results or a guarantee for every initialization. Local manifests and demos
-are under `out/waypoint_validation_v2/` and `out/waypoint_validation_noisy/`;
-generated data is excluded from Git. The second range was checked after
-adjusting movement speed and waypoint timeouts using the first range.
-
-## Behavior cloning and SAC fine-tuning
-
-Run the complete workflow from the project directory, in the `robo_butler`
-conda environment:
-
-```powershell
-python -m robobutler.experiments.run_bc_sac --num-demos 100 --bc-epochs 200 --num-seeds 1 --total-timesteps 100000 --output-dir out/bc_sac
-```
-
-The stages are:
-
-1. Record seeded waypoint demonstrations with small translation noise.
-2. Train the **actual SAC actor** with supervised learning. Translation uses
-   mean squared error; opening/closing uses binary cross entropy. The Gaussian
-   exploration head starts with a small standard deviation of 0.03.
-3. Evaluate the BC actor in MuJoCo on new start seeds. The pipeline stops before
-   SAC if fewer than 50% of episodes produce a stable released placement.
-4. Fine-tune with SAC, check the transition after 1,000 online steps, then
-   evaluate every 20,000 steps, and evaluate both
-   the best and final checkpoints on another held-out seed range.
-
-Train/validation splitting keeps entire demonstrations together (80/20).
-Observation statistics are fitted **only on training episodes**, then frozen
-for BC, replay sampling, online SAC, and evaluation. Rewards stay in the
-original task scale for this workflow. Vanilla `robobutler/experiments/train.py` runs without the BC
-options retain their previous normalization and algorithm settings.
-
-The demo buffer is separate from the online ring buffer. Each SAC batch uses
-50% demos and 50% online transitions by default, so new experience cannot
-overwrite or gradually dilute the demos. Raw observations/rewards are stored
-and normalized only when sampled. Actual termination/truncation flags are
-preserved; an early teacher stop after success is not a fake terminal.
-
-The actor is warmstarted; the critic is new. Before interacting with the
-environment, 500 critic-only updates are performed without changing the actor.
-There is no 10,000-step random-action warmup. During fine-tuning, a
-BC term in the joint actor loss anchors the policy to demonstrations; its weight decreases
-linearly to zero over 100,000 online steps (`--bc-anchor-steps`), independently
-of the requested run length. Its initial weight is 10 (`--bc-weight`). The
-actor learning rate is 3e-5, ten times smaller than the critic's 3e-4, to avoid
-quickly discarding the warmstart (`--actor-lr-scale 0.1`). This is a SAC+BC
-experiment, not a full RLPD implementation. A fixed entropy
-coefficient of 0.01 is used throughout this experiment instead of vanilla
-SAC's automatic coefficient. These choices are configurable, not guarantees of
-improvement over BC.
-
-### Ablate the direct BC loss during SAC
-
-Reuse the original BC model and its demos to compare the reference anchor
-(`10`), a weaker anchor (`3`), and no anchor (`0`) in one command:
-
-```powershell
-python -m robobutler.experiments.run_bc_sac --demo-dir out/bc_sac/demos --bc-dir out/bc_sac/bc --bc-weights 10 3 0 --start-seed 0 --num-seeds 1 --total-timesteps 100000 --compare-checkpoint-step 80000 --held-out-eval-episodes 50 --final-eval-seed 800000 --record-plot-data --output-dir out/bc_anchor_ablation
-```
-
-Each variant starts from the **same BC actor and normalization**. The critic
-warm-up and persistent demo replay remain unchanged, including at weight `0`.
-Only the initial weight of the direct imitation loss changes; positive
-weights follow the same linear decay schedule. This is **not** vanilla SAC
-from scratch. With no `--bc-dir` the pipeline trains one shared BC actor
-before running the sweep.
-
-Variants train sequentially, with the same list of SAC training seeds in each.
-With the command above, the pipeline runs three 100,000-step trainings and
-then evaluates BC once and every variant's 80k and final policies on the same
-50 test starts, with separate deferred validation for the learning curves.
-The BC gate still runs before training. In sweep mode,
-`--eval-freq` sets the checkpoint interval; the usual in-training placement
-checks are skipped so they don't need an extra MuJoCo environment while SAC
-is running. `--num-seeds 3` would run **nine** trainings; start with
-one seed as a pilot. Use a different output directory for different settings,
-or rerun the same command with `--resume` to continue an interrupted sweep.
-The results are in `pipeline_results.json`; each variant's checkpoints,
-TensorBoard logs, and evaluation files live under `variants/bc_weight_*/sac/`.
-
-TensorBoard records `train/sac_actor_loss` and `train/weighted_bc_actor_loss`
-separately. The sampled `train/sac_actor_grad_norm` and
-`train/weighted_bc_actor_grad_norm` compare the sizes of the two contributions
-with respect to the actor parameters **before** Adam. The scalar losses do
-not measure optimizer influence; the gradients can also point in different
-directions. These diagnostics do not add an optimizer step.
-
-The initial BC policy participates in best-checkpoint selection. Selection
-first maximizes stable-placement success rate, then mean raw episode return
-when success rates tie. Exact ties retain the earlier checkpoint. Fine-tuning
-can make a policy worse; a "best" checkpoint can therefore still be the BC
-warmstart rather than an improved SAC policy. Evaluation files record the
-actual online training step and gradient-update count, so this is visible.
-The final checkpoint is retained separately.
-The gradient-update field is SAC's internal counter; it does not count the
-earlier supervised BC epochs or critic-only warmup.
-
-The 100,000 online steps are **per seed**; critic/BC gradient updates do not
-count towards that budget. Start with one seed to check the learning behavior.
-Use `--num-seeds 3` and a new output directory for a later three-seed comparison.
-All seeds share the same BC checkpoint and demonstration dataset, while SAC
-initialization, replay sampling, and online environment streams are seeded
-separately.
-
-Artifacts are organized as follows:
-
-```text
-out/bc_sac/
-  pipeline_config.json
-  pipeline_results.json                 # final BC/SAC evaluation summary
-  demos/                               # NPZ episodes and teacher manifest
-  bc/
-    model.zip
-    vec_normalize.pkl
-    bc_metrics.json                    # episode split, loss curves, data hash
-  bc_evaluation.json
-  sac/sac_seed_0/
-    model.zip                          # final policy
-    vec_normalize.pkl
-    best/                              # best stable-placement evaluation
-    checkpoints/                       # resumable model + replay + statistics
-    tensorboard/
-    evaluation_*.json
-    best_held_out_evaluation.json
-    final_held_out_evaluation.json
-```
-
-Success in this workflow means task success **without finger grasp for at
-least five final environment steps**, not merely a high shaped reward or a
-transient success flag. Evaluation contact checks are not policy inputs.
-The earlier `robobutler/evaluation/evaluate.py` reports whether task success was seen anywhere in
-an episode, so its success metric is not identical.
-
-After a SAC interruption, repeat the **same command and options** with
-`--resume` appended. Completed recording/BC/evaluation stages are reused and
-SAC loads its latest full checkpoint. A non-empty output directory otherwise
-causes an error rather than overwriting a run. The dataset and BC files must
-remain available; their hashes are checked when resuming. A partially recorded
-dataset is not appended automatically, and interrupted BC restarts rather
-than restoring an optimizer mid-epoch.
-
-To reuse an already completed dataset and skip recording:
-
-```powershell
-python -m robobutler.experiments.run_bc_sac --demo-dir out/waypoint_validation_noisy --bc-epochs 200 --num-seeds 1 --total-timesteps 100000 --output-dir out/bc_sac_existing_demos
-```
-
-Watch the best policy after training:
-
-```powershell
-python -m robobutler.evaluation.evaluate --model-path out/bc_sac/sac/sac_seed_0/best/model.zip --normalization-path out/bc_sac/sac/sac_seed_0/best/vec_normalize.pkl --render --num-episodes 3
-```
-
-BC can also be trained independently with `robobutler/experiments/train_bc.py`. The modules
-`robobutler/demos/demo_dataset.py`, `robobutler/training/demonstration_sac.py`, and `robobutler/evaluation/policy_evaluation.py` keep data
-loading, RL-specific changes, and evaluation separate so each part can be
-tested without hiding the training logic in one large script.
-
-### Compare saved BC and SAC checkpoints without retraining
-
-For a completed pipeline with the 80,000-step checkpoint still available:
-
-```powershell
-python -m robobutler.experiments.compare_bc_sac --pipeline-dir out/bc_sac --output-dir out/bc_sac/comparison_v2 --num-episodes 50 --seed 600000
-```
-
-This evaluates BC, SAC at 80,000 steps, and final SAC on the original ten
-validation starts (300000-300009), selects with the rule above, and **then**
-evaluates all three on the same 50 new starts (600000-600049). The test results
-do not decide which checkpoint is selected. Change `--checkpoint-step` if
-another retained intermediate checkpoint is needed. This only selects among
-these three saved policies, not every historical training checkpoint.
-
-The original pipeline results and `best/` are preserved. The comparison writes:
-
-```text
-out/bc_sac/comparison_v2/
-  comparison_config.json             # seeds, evaluator and source-file hashes
-  comparison_results.json            # validation, test and paired comparisons
-  execution_settings.json            # process/thread scheduling
-  selected/
-    model.zip                        # validation-selected policy, copied here
-    vec_normalize.pkl
-    selection.json                   # rule, candidates, scores, training step
-    evaluation.json
-  bc/                                # same layout for sac_80000 and sac_final
-    validation.json
-    test.json
-    validation.log
-    test.log
-    validation_traces/               # numeric NPZ, one file per episode
-    test_traces/
-```
-
-Use the same command with `--resume` after interruption. Matching completed
-evaluations are reused; changed source files, evaluator code, seeds or episode
-counts require a new output directory. One simulator runs at a time by default
-to keep memory usage manageable. `--workers 3` is optional on machines with
-enough RAM, and this scheduling option can be changed when resuming.
-
-Rollouts still last 200 steps. The reported placement time is the start of the
-**final uninterrupted** success-without-grasp streak, in simulated seconds
-(20 control steps/second), and is averaged only over successful episodes.
-Transient placements do not count as final success. Failure summaries use
-grasp, lift (5 cm above the initial height after contact), transport, release,
-placement, retreat/settling, or loss of an earlier stable placement. These are
-geometric milestone diagnostics, not proof of a policy's internal failure
-cause. Per-step traces store post-action object/end-effector positions,
-actions, rewards and contact/success flags without pickle.
-
-Wilson 95% intervals describe uncertainty over evaluation starts for each
-fixed actor. Paired comparisons use identical seeds, and timing differences
-use only starts where both policies succeeded. Neither 50 evaluation starts
-nor these intervals replace multiple independent **training** seeds.
-
-To inspect the newly selected actor:
-
-```powershell
-python -m robobutler.evaluation.evaluate --model-path out/bc_sac/comparison_v2/selected/model.zip --normalization-path out/bc_sac/comparison_v2/selected/vec_normalize.pkl --render --num-episodes 3
-```
-
-Local implementation validation (not a multi-seed learning benchmark):
-
-- BC trained on 20 noisy teacher episodes placed successfully on 5/5 new
-  start seeds (300000-300004). Whole episodes were split 16/4 for fitting and
-  supervised validation.
-- Repeating BC on the same second dataset and training seed produced exactly
-  identical recorded loss histories on this machine.
-- The complete pipeline was exercised with 20 newly recorded demonstrations.
-  The final joint-loss smoke test used 500 critic-only updates, two environments,
-  and 128 online steps. Both the retained best and final models placed on 2/2
-  additional start seeds (500000-500001).
-- Earlier alternating-update prototypes degraded the warmstart; those local
-  artifacts are retained separately under `out/bc_sac_smoke_v1/` and `v2/`.
-  The final implementation uses one combined SAC+BC actor update, a stronger
-  anchor, and a smaller actor learning rate. The short successful check does
-  **not** establish that longer SAC fine-tuning improves BC.
-
-The final smoke-test manifest is `out/bc_sac_smoke_v3/pipeline_results.json`.
-Generated data, models and development test results remain excluded from Git.
-
-### Generate figures for reporting
-
-Start with the held-out checkpoint comparison and the per-seed validation
-curves. The comparison shows stable placement, placement time among successful
-episodes, and raw return separately. Its Wilson intervals apply to each fixed
-policy's test starts, not to training-seed variability. Each trained seed
-gets its own row and learning curve; the shared BC baseline is not counted
-as a new training seed.
-
-```powershell
-python scripts/plot_bc_sac_results.py --results out/bc_sac/comparison_100val_200test/comparison_results.json --trace-seed 700040
-python scripts/plot_bc_sac_training.py --pipeline-dir out/bc_sac --gradient-norms
-```
-
-The first command writes `checkpoint_outcomes.png`, `failure_phases.png`,
-and an optional matched-rollout figure for the requested start seed. It also
-accepts a sweep's `pipeline_results.json`. Failure phases are heuristic; the
-matched trace shows can height and gripper distance on the same start rather
-than inferring motion from reward alone. `--training-seed` narrows either
-script to one SAC seed when the figures would otherwise be crowded.
-
-The second command uses `evaluation_*.json` for validation placement rate and
-return by training step. `--gradient-norms` adds a separate diagnostic from
-TensorBoard when both SAC and weighted BC gradient samples were saved. Older
-and very short runs may not have those samples. Gradient norms do not show
-whether the two gradients point in the same direction.
-
-For a new experiment, append `--record-plot-data` to the `run_bc_sac` command
-to save held-out rollout traces, including a matched BC baseline. In a sweep,
-this also retains intermediate model/normalization pairs at the checkpoint
-interval, without replay buffers. The pipeline evaluates those snapshots and
-the final policies on the shared **validation** starts after training, before
-running the **held-out** comparison. This adds evaluation episodes but does
-not run a second simulator alongside training. Ordinary non-sweep runs already
-produce validation curves; the flag adds the held-out traces and BC test.
-Resume an opted-in run with the same flag. Missing snapshots from old sweeps
-cannot be recreated from a final policy.
-
-Both scripts write to a `figures/` directory next to their input by default.
-Pass `--output-dir` to put drafts elsewhere; generated figures are not
-automatically added to the README.
-
-## Repository structure
+## Repository layout
 
 ```text
 robobutler/
-  env/           Panda environment and Gymnasium wrappers
-  demos/         Waypoint teacher, recording, and dataset loading
-  training/      Demonstration SAC, seeding, and checkpoints
-  evaluation/    Policy evaluation, placement metrics, and rendering
-  experiments/   Training and pipeline entry points
-scripts/         Plotting and other standalone utilities
-phase1_artifacts/  Published example models, plots, and GIFs
-out/             Generated runs, demo recordings, and figures (ignored)
-scratch/         Local prototypes (ignored)
+  env/            robosuite environment and Gymnasium wrappers
+  demos/          scripted waypoint teacher, recording and dataset loading
+  training/       demonstration SAC, seeding and resumable checkpoints
+  evaluation/     stable-placement evaluation, diagnostics and rendering
+  experiments/    entry points: run_bc_sac, train, train_bc, compare_bc_sac
+scripts/          evaluation reports and plotting
+results/          figures, GIFs and the result files used in this README
+pretrained/       validation-selected BC + SAC policies (seeds 3-5)
+docs/             implementation details and project history
+phase1_artifacts/ models and media from the exploratory phase
+out/              generated runs (ignored by Git)
 ```
 
-Run the module commands in this README from the repository root. The plotting
-utility, `python scripts/plot_learning_curve.py`, reads the historical run data
-and writes a figure to `out/figures/`. Curated examples stay in
-`phase1_artifacts/`.
+## Limitations
 
-Archived checkpoints can depend on the module layout that created them. If an
-old checkpoint fails to load, use that revision or restore its legacy
-imports locally.
+- **Simulation with privileged state.** The policy sees the true can and bin
+  positions. There is no vision, no sensor noise and no real robot. The scripted teacher
+  also uses
+  privileged geometry and contact information.
+- **Simplified task.** One object type, a fixed top-down gripper orientation and 4-D
+  actions make exploration much easier than in the full robosuite task.
+- **Ceiling effect.** BC is already near 100 %, so this task cannot show whether
+  fine-tuning improves success, only whether it improves speed.
+- **Three runs per condition.** Standard deviations from three runs are rough
+  estimates, and with only 10 validation starts checkpoint selection is noisy.
+- **Different baseline settings.** SAC from scratch uses standard Stable-Baselines3
+  settings rather than the fine-tuning configuration, and the ~16k teacher transitions
+  per demonstration set are not counted in the BC + SAC online budget.
+- **Narrow ablation.** The BC-weight ablation uses one shared BC policy and only the
+  weights 10 and 0.
 
-If you have the local test suite, run `python -m pytest -q` from the repository
-root. These test files are not part of the public repository.
+## Next steps
 
-## Limitations and focused next steps
+1. Test whether the late drop is caused by the fading BC loss, by keeping a small
+   constant weight or decaying it over a longer horizon.
+2. Measure data efficiency with 10, 25 and 100 demonstrations.
+3. Move to settings where BC is not saturated (all four objects, free gripper
+   orientation, image observations), so that fine-tuning can show gains in success.
 
-Current limitations include state-only observations, privileged target
-geometry, fixed end-effector orientation, shaped rewards, and limited
-multi-seed evidence for the stored Phase-1 runs.
+## Project history
 
-The most useful next steps are:
+Before this pipeline, PPO and SAC were trained from scratch in several exploratory
+configurations. Both learned grasping or lifting, but only two of seven SAC attempts
+and none of the PPO runs reached placement. Those single, unreplicated runs are kept
+in [docs/history.md](docs/history.md).
 
-1. run identical configurations over at least three to five seeds and report
-   success-rate confidence intervals;
-2. compare the engineered state representation against an ablation without
-   relative features;
-3. investigate goal-conditioned learning or offline imitation data before
-   increasing observation complexity with vision.
+## Further documentation
+
+- [docs/implementation.md](docs/implementation.md) covers the wrappers, training and
+  pipeline options, checkpoints and resuming, the demonstration format, evaluation tools
+  and plotting scripts.
+- [docs/history.md](docs/history.md) describes the exploratory PPO and SAC runs.
+
+## References
+
+- Y. Zhu, J. Wong, A. Mandlekar, R. Martín-Martín et al. *robosuite: A Modular
+  Simulation Framework and Benchmark for Robot Learning.* 2020.
+  [arXiv:2009.12293](https://arxiv.org/abs/2009.12293)
+- T. Haarnoja, A. Zhou, P. Abbeel, S. Levine. *Soft Actor-Critic: Off-Policy Maximum
+  Entropy Deep Reinforcement Learning with a Stochastic Actor.* ICML 2018.
+  [arXiv:1801.01290](https://arxiv.org/abs/1801.01290)
+- A. Raffin, A. Hill, A. Gleave, A. Kanervisto, M. Ernestus, N. Dormann.
+  *Stable-Baselines3: Reliable Reinforcement Learning Implementations.* JMLR 22(268),
+  2021. [jmlr.org/papers/v22/20-1364](https://jmlr.org/papers/v22/20-1364.html)
+- P. J. Ball, L. Smith, I. Kostrikov, S. Levine. *Efficient Online Reinforcement
+  Learning with Offline Data.* ICML 2023. [arXiv:2302.02948](https://arxiv.org/abs/2302.02948)
+- M. Nakamoto, Y. Zhai, A. Singh, M. S. Mark, Y. Ma, C. Finn, A. Kumar, S. Levine.
+  *Cal-QL: Calibrated Offline RL Pre-Training for Efficient Online Fine-Tuning.*
+  NeurIPS 2023. [arXiv:2303.05479](https://arxiv.org/abs/2303.05479)
 
 ## License
 
-This project is licensed under the MIT License.
+MIT License, see [LICENSE](LICENSE).
