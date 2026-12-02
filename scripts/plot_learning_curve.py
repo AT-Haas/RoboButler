@@ -13,10 +13,10 @@ FILES = {
     "SAC 3": "./phase1_artifacts/media/learning_curve_data/SAC_63__SAC_3.csv"
 }
 
-TITLE = "Learning curves (PPO vs SAC)"
+TITLE = "Exploratory learning curves (single runs)"
 X_LABEL = "Steps"
-Y_LABEL = "Average Reward"
-OUTPUT_FILENAME = "./out/media/learning_curves.png"
+Y_LABEL = "Mean Episode Reward"
+OUTPUT_FILENAME = "./out/figures/learning_curves.png"
 
 SMOOTHING_STEP_HORIZON = 30_000  # For smoother visualization
 X_LIMITS = (0, 1_000_000)
@@ -115,7 +115,15 @@ def plot_learning_curve():
     # Format X-axis with commas
     plt.gca().xaxis.set_major_formatter(ticker.StrMethodFormatter('{x:,.0f}'))
 
-    plt.tight_layout()
+    plt.figtext(
+        0.5,
+        0.01,
+        "Runs use different configurations; no uncertainty bands.",
+        ha="center",
+        fontsize=10,
+        color="dimgray",
+    )
+    plt.tight_layout(rect=(0, 0.04, 1, 1))
 
     # Save output
     output_dir = os.path.dirname(OUTPUT_FILENAME)
@@ -124,7 +132,7 @@ def plot_learning_curve():
 
     logging.info(f"Saving graph to {OUTPUT_FILENAME}...")
     plt.savefig(OUTPUT_FILENAME, dpi=300, bbox_inches='tight')
-    plt.show()
+    plt.close()
 
 
 if __name__ == "__main__":

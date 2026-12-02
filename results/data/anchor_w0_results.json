@@ -1,0 +1,4340 @@
+{
+  "status": "completed",
+  "training_seeds": [
+    0,
+    1,
+    2
+  ],
+  "sample_sd_ddof": 1,
+  "scope": "SAC fine-tuning variability with one shared BC checkpoint and demonstration dataset",
+  "training_config": {
+    "model_type": "SAC",
+    "num_envs": 2,
+    "environment_seed_scheme": "model_seed_times_10000_post_model_init_v2",
+    "use_single_object": true,
+    "warmstart": "bc_with_persistent_demo_replay",
+    "bc_model_sha256": "9948083198f7b73aff7c92ca645471e1a72e137edbe705d2c34e280d9d5a499f",
+    "bc_normalization_sha256": "afc0c211b25efd14e92c1e30c9b13334a488ddd1ca4164d691d9167a3622c2a5",
+    "demo_sha256": "84bec1b3e55074b5cb67ef9ee46579acd4bf798bd701ec169a342c867c20f23e",
+    "demo_ratio": 0.5,
+    "bc_weight": 0.0,
+    "actor_lr_scale": 0.1,
+    "actor_update": "joint_sac_bc_v1",
+    "bc_anchor_steps": 100000,
+    "critic_warmup_steps": 500,
+    "entropy_coef": 0.01,
+    "frozen_normalization": true,
+    "norm_reward": false,
+    "total_timesteps": 100000,
+    "checkpoint_freq": 20000
+  },
+  "evaluation_config": {
+    "eval_freq": 20000,
+    "eval_episodes": 10,
+    "eval_seed": 300000,
+    "held_out_eval_episodes": 50,
+    "final_eval_seed": 810000,
+    "torch_threads": 2,
+    "total_timesteps": 100000,
+    "num_envs": 2,
+    "bc_anchor_steps": 100000,
+    "bc_weight": 0.0
+  },
+  "source_reports": [
+    {
+      "path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\pipeline_results.json",
+      "sha256": "c7f7c1fff1e5520b59b1b88b6808246d15e62ded5b44c9f0b1d4b80db58b908a"
+    },
+    {
+      "path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seeds_1_2\\pipeline_results.json",
+      "sha256": "88f61b658a32ac616196a809924e426cfba08d8a36d259e391749fa5f8ae3e81"
+    }
+  ],
+  "validation_protocol": [
+    300000,
+    10,
+    true,
+    "task success without finger grasp for at least 5 final steps"
+  ],
+  "held_out_protocol": [
+    810000,
+    50,
+    true,
+    "task success without finger grasp for at least 5 final steps"
+  ],
+  "learning_curves": [
+    {
+      "step": 0,
+      "success_rate": {
+        "mean": 1.0,
+        "sample_sd": 0.0,
+        "n": 3
+      },
+      "raw_return": {
+        "mean": 116.88937846977198,
+        "sample_sd": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "step": 1000,
+      "success_rate": {
+        "mean": 0.0,
+        "sample_sd": 0.0,
+        "n": 3
+      },
+      "raw_return": {
+        "mean": 1.5027606378082279,
+        "sample_sd": 0.6043609515144839,
+        "n": 3
+      }
+    },
+    {
+      "step": 20000,
+      "success_rate": {
+        "mean": 0.13333333333333333,
+        "sample_sd": 0.23094010767585035,
+        "n": 3
+      },
+      "raw_return": {
+        "mean": 58.04507083042011,
+        "sample_sd": 43.3882958641973,
+        "n": 3
+      }
+    },
+    {
+      "step": 40000,
+      "success_rate": {
+        "mean": 0.2333333333333333,
+        "sample_sd": 0.40414518843273806,
+        "n": 3
+      },
+      "raw_return": {
+        "mean": 92.46699928712947,
+        "sample_sd": 15.08396994089113,
+        "n": 3
+      }
+    },
+    {
+      "step": 60000,
+      "success_rate": {
+        "mean": 0.5,
+        "sample_sd": 0.5,
+        "n": 3
+      },
+      "raw_return": {
+        "mean": 106.89671686589251,
+        "sample_sd": 34.57487073851722,
+        "n": 3
+      }
+    },
+    {
+      "step": 80000,
+      "success_rate": {
+        "mean": 0.5333333333333333,
+        "sample_sd": 0.5033222956847166,
+        "n": 3
+      },
+      "raw_return": {
+        "mean": 89.64655209363143,
+        "sample_sd": 70.65258469850004,
+        "n": 3
+      }
+    },
+    {
+      "step": 100000,
+      "success_rate": {
+        "mean": 0.6333333333333333,
+        "sample_sd": 0.32145502536643183,
+        "n": 3
+      },
+      "raw_return": {
+        "mean": 120.32932714295244,
+        "sample_sd": 22.10851948772288,
+        "n": 3
+      }
+    }
+  ],
+  "held_out": {
+    "best": {
+      "success_rate": {
+        "mean": 1.0,
+        "sample_sd": 0.0,
+        "n": 3
+      },
+      "mean_raw_return": {
+        "mean": 123.88604563076136,
+        "sample_sd": 14.262991369752063,
+        "n": 3
+      },
+      "mean_placement_seconds_successes_only": {
+        "mean": 6.356333333333333,
+        "sample_sd": 1.2187864182592998,
+        "n": 3
+      },
+      "per_seed": [
+        {
+          "training_seed": 0,
+          "success_count": 50,
+          "num_episodes": 50,
+          "success_rate": 1.0,
+          "mean_return": 140.35552944431268,
+          "policy": {
+            "num_timesteps": 100000,
+            "gradient_updates": 49999,
+            "training_seed": 0,
+            "origin": "sac_finetuned",
+            "source": {
+              "model_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\sac\\sac_seed_0\\best\\model.zip",
+              "model_sha256": "d5377e1931288fc0b1bd4368c2f3033407b6e46e703c964630040cbb40788a01",
+              "normalization_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\sac\\sac_seed_0\\best\\vec_normalize.pkl",
+              "normalization_sha256": "abc907009d17b46c3cf55222b8bd7845013583531257743b12ebce50941ae9b3"
+            }
+          },
+          "placement_seconds": 4.949,
+          "failure_counts": {}
+        },
+        {
+          "training_seed": 1,
+          "success_count": 50,
+          "num_episodes": 50,
+          "success_rate": 1.0,
+          "mean_return": 115.65130372398569,
+          "policy": {
+            "num_timesteps": 0,
+            "gradient_updates": 0,
+            "training_seed": 1,
+            "origin": "bc_warmstart",
+            "source": {
+              "model_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seeds_1_2\\sac\\sac_seed_1\\best\\model.zip",
+              "model_sha256": "adce1362e4194a90a2d236eb97487977c30a7f261de2bf3cfb35836c4c764019",
+              "normalization_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seeds_1_2\\sac\\sac_seed_1\\best\\vec_normalize.pkl",
+              "normalization_sha256": "12a42fe4b51f633f832895d631805a6cf7b106a6758138a2ff47a9ccffef47a8"
+            }
+          },
+          "placement_seconds": 7.06,
+          "failure_counts": {}
+        },
+        {
+          "training_seed": 2,
+          "success_count": 50,
+          "num_episodes": 50,
+          "success_rate": 1.0,
+          "mean_return": 115.65130372398569,
+          "policy": {
+            "num_timesteps": 0,
+            "gradient_updates": 0,
+            "training_seed": 2,
+            "origin": "bc_warmstart",
+            "source": {
+              "model_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seeds_1_2\\sac\\sac_seed_2\\best\\model.zip",
+              "model_sha256": "ae0bc3b957153d3fb8c95617b1c251db9f7d0cbd21e536252e434c0d2d8227c9",
+              "normalization_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seeds_1_2\\sac\\sac_seed_2\\best\\vec_normalize.pkl",
+              "normalization_sha256": "9734c8b255738ade074c60e50dab9579ff418e8046a8399ed33adad4523eddc7"
+            }
+          },
+          "placement_seconds": 7.06,
+          "failure_counts": {}
+        }
+      ]
+    },
+    "final": {
+      "success_rate": {
+        "mean": 0.6466666666666666,
+        "sample_sd": 0.3100537587795596,
+        "n": 3
+      },
+      "mean_raw_return": {
+        "mean": 120.35963307753273,
+        "sample_sd": 17.31665212010683,
+        "n": 3
+      },
+      "mean_placement_seconds_successes_only": {
+        "mean": 5.649731379731381,
+        "sample_sd": 0.8675859292748328,
+        "n": 3
+      },
+      "per_seed": [
+        {
+          "training_seed": 0,
+          "success_count": 50,
+          "num_episodes": 50,
+          "success_rate": 1.0,
+          "mean_return": 140.33710220204415,
+          "policy": {
+            "num_timesteps": 100000,
+            "gradient_updates": 50000,
+            "training_seed": 0,
+            "origin": "sac_finetuned",
+            "source": {
+              "model_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\sac\\sac_seed_0\\model.zip",
+              "model_sha256": "7349d26b9075d0da6d1463682a02d1db2235d2f142fb9443d4aa3f0b847af5ce",
+              "normalization_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\sac\\sac_seed_0\\vec_normalize.pkl",
+              "normalization_sha256": "abc907009d17b46c3cf55222b8bd7845013583531257743b12ebce50941ae9b3"
+            }
+          },
+          "placement_seconds": 4.960000000000001,
+          "failure_counts": {}
+        },
+        {
+          "training_seed": 1,
+          "success_count": 21,
+          "num_episodes": 50,
+          "success_rate": 0.42,
+          "mean_return": 109.63470140634847,
+          "policy": {
+            "num_timesteps": 100000,
+            "gradient_updates": 50000,
+            "training_seed": 1,
+            "origin": "sac_finetuned",
+            "source": {
+              "model_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seeds_1_2\\sac\\sac_seed_1\\model.zip",
+              "model_sha256": "e53da218fb1cc17d06e1c01c0dc284537492f87c80d3d31cc7ba9d1f873c82b2",
+              "normalization_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seeds_1_2\\sac\\sac_seed_1\\vec_normalize.pkl",
+              "normalization_sha256": "8a423f938080705586515a76539c97ce1836f1ebded80ba4f12bd7561a250a70"
+            }
+          },
+          "placement_seconds": 6.623809523809525,
+          "failure_counts": {
+            "release": 27,
+            "transport": 1,
+            "placement": 1
+          }
+        },
+        {
+          "training_seed": 2,
+          "success_count": 26,
+          "num_episodes": 50,
+          "success_rate": 0.52,
+          "mean_return": 111.10709562420554,
+          "policy": {
+            "num_timesteps": 100000,
+            "gradient_updates": 50000,
+            "training_seed": 2,
+            "origin": "sac_finetuned",
+            "source": {
+              "model_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seeds_1_2\\sac\\sac_seed_2\\model.zip",
+              "model_sha256": "ef34925d14d15e130be9a269512da624a2d4417a23b7c42ab0d5cb9e0c2655c4",
+              "normalization_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seeds_1_2\\sac\\sac_seed_2\\vec_normalize.pkl",
+              "normalization_sha256": "ae5713fe6ad6c17fe576a2de91a8018241c599804ff14be328ebc5286f2da144"
+            }
+          },
+          "placement_seconds": 5.365384615384615,
+          "failure_counts": {
+            "release": 17,
+            "transport": 3,
+            "lost_stable_placement": 1,
+            "retreat_or_settle": 1,
+            "placement": 1,
+            "grasp": 1
+          }
+        }
+      ]
+    }
+  },
+  "bc_learning_curves": [
+    {
+      "epoch": 1,
+      "train_loss": {
+        "mean": 0.4188021305578557,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.1839670146019884,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 2,
+      "train_loss": {
+        "mean": 0.15742978323473672,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.1373041997353236,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 3,
+      "train_loss": {
+        "mean": 0.12862467721333978,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.11814191889855288,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 4,
+      "train_loss": {
+        "mean": 0.11323628899957791,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.10781064156876054,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 5,
+      "train_loss": {
+        "mean": 0.1037831531016936,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.09769362792488216,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 6,
+      "train_loss": {
+        "mean": 0.09602377174042456,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.09349314900331719,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 7,
+      "train_loss": {
+        "mean": 0.09046732831528917,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.0890272765473802,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 8,
+      "train_loss": {
+        "mean": 0.08740451184741518,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.0854309470223826,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 9,
+      "train_loss": {
+        "mean": 0.0836827249948527,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.08061032308164492,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 10,
+      "train_loss": {
+        "mean": 0.08051303494059488,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.07826434994390769,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 11,
+      "train_loss": {
+        "mean": 0.07752404074045688,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.07541663914225823,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 12,
+      "train_loss": {
+        "mean": 0.07628692197458792,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.07325743298659954,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 13,
+      "train_loss": {
+        "mean": 0.0738793366627727,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.07192960925573526,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 14,
+      "train_loss": {
+        "mean": 0.07265102099043678,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.07095970777116081,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 15,
+      "train_loss": {
+        "mean": 0.07071633506090401,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.06855685445227364,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 16,
+      "train_loss": {
+        "mean": 0.07078413017800249,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.07007476038942041,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 17,
+      "train_loss": {
+        "mean": 0.06899610311270263,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.06703740544443906,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 18,
+      "train_loss": {
+        "mean": 0.06672957492814006,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.06683462232004765,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 19,
+      "train_loss": {
+        "mean": 0.0685845505286403,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.06447290182691212,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 20,
+      "train_loss": {
+        "mean": 0.06629307544788389,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.06389512813137484,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 21,
+      "train_loss": {
+        "mean": 0.06569614596516464,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.06248452100411866,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 22,
+      "train_loss": {
+        "mean": 0.06363919123987433,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.06862907537656238,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 23,
+      "train_loss": {
+        "mean": 0.06234419677956364,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.06366647196370502,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 24,
+      "train_loss": {
+        "mean": 0.061759317205426136,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.0617729480114094,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 25,
+      "train_loss": {
+        "mean": 0.06140689362902568,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.059155345395091895,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 26,
+      "train_loss": {
+        "mean": 0.06004201555910572,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.05897199043816374,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 27,
+      "train_loss": {
+        "mean": 0.05930948485987421,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.06010450281722601,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 28,
+      "train_loss": {
+        "mean": 0.059399697082342044,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.060146503584791525,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 29,
+      "train_loss": {
+        "mean": 0.058392770480996455,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.05689353158423143,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 30,
+      "train_loss": {
+        "mean": 0.05726492807591592,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.05759116785008778,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 31,
+      "train_loss": {
+        "mean": 0.05721254035258854,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.0573608376478502,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 32,
+      "train_loss": {
+        "mean": 0.05674386904381739,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.05707512072583502,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 33,
+      "train_loss": {
+        "mean": 0.05469003450775977,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.05521952849025874,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 34,
+      "train_loss": {
+        "mean": 0.053892782252974336,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.05371493554623552,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 35,
+      "train_loss": {
+        "mean": 0.054185818162166714,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.057061499685280084,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 36,
+      "train_loss": {
+        "mean": 0.05387572664891205,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.05460788945010466,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 37,
+      "train_loss": {
+        "mean": 0.05248673349567685,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.053077314277721006,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 38,
+      "train_loss": {
+        "mean": 0.05350952848462595,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.05409727854206581,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 39,
+      "train_loss": {
+        "mean": 0.05229336162719822,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.052637249545533525,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 40,
+      "train_loss": {
+        "mean": 0.051181381216856434,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.05270072581116543,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 41,
+      "train_loss": {
+        "mean": 0.0516958416069436,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.06368318313082984,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 42,
+      "train_loss": {
+        "mean": 0.050231906990479545,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.050372659609068275,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 43,
+      "train_loss": {
+        "mean": 0.05037931909187854,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.052794606732998704,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 44,
+      "train_loss": {
+        "mean": 0.049607057915480215,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.056510318801846614,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 45,
+      "train_loss": {
+        "mean": 0.05195684098647399,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.05018976444652838,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 46,
+      "train_loss": {
+        "mean": 0.04802457663176097,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.05067273145960283,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 47,
+      "train_loss": {
+        "mean": 0.04827411202110623,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04835961755856063,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 48,
+      "train_loss": {
+        "mean": 0.048069827032723514,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04863208241587461,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 49,
+      "train_loss": {
+        "mean": 0.046964821796094416,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.051627749360578006,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 50,
+      "train_loss": {
+        "mean": 0.04635951045211642,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04754548782179522,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 51,
+      "train_loss": {
+        "mean": 0.04766051077253139,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.047744672467080196,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 52,
+      "train_loss": {
+        "mean": 0.04536902663832121,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.0483555904077005,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 53,
+      "train_loss": {
+        "mean": 0.04621943302847825,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04897122434405393,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 54,
+      "train_loss": {
+        "mean": 0.046468088152595066,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.05311311270492945,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 55,
+      "train_loss": {
+        "mean": 0.0470912097561419,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04922932559667632,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 56,
+      "train_loss": {
+        "mean": 0.04504117042528288,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.046081599084905875,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 57,
+      "train_loss": {
+        "mean": 0.044136940700352234,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04692292640837588,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 58,
+      "train_loss": {
+        "mean": 0.04395192054502945,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04846844777118328,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 59,
+      "train_loss": {
+        "mean": 0.044283853314222604,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.045843864108702934,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 60,
+      "train_loss": {
+        "mean": 0.04462708854811044,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.045384771860847176,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 61,
+      "train_loss": {
+        "mean": 0.04254069223828833,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04499562295139298,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 62,
+      "train_loss": {
+        "mean": 0.042021041167273454,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04462467803395996,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 63,
+      "train_loss": {
+        "mean": 0.042151047645513785,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.047403516936902854,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 64,
+      "train_loss": {
+        "mean": 0.04361726865562408,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04867513782698517,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 65,
+      "train_loss": {
+        "mean": 0.0422799121447304,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.046265327823023464,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 66,
+      "train_loss": {
+        "mean": 0.0409938216768831,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.048257207832364146,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 67,
+      "train_loss": {
+        "mean": 0.04437683418908895,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04479400896633318,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 68,
+      "train_loss": {
+        "mean": 0.042681993931620386,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.049710309684507605,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 69,
+      "train_loss": {
+        "mean": 0.040347486133931326,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.045116417217393255,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 70,
+      "train_loss": {
+        "mean": 0.041758265656268695,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04583198671077573,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 71,
+      "train_loss": {
+        "mean": 0.039479264316416615,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04325141048766384,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 72,
+      "train_loss": {
+        "mean": 0.0392839014731014,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04294867755715237,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 73,
+      "train_loss": {
+        "mean": 0.039514356532109156,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04225869371447452,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 74,
+      "train_loss": {
+        "mean": 0.03927206347093041,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.05050505902069483,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 75,
+      "train_loss": {
+        "mean": 0.03924042430275333,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04319254297734231,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 76,
+      "train_loss": {
+        "mean": 0.03846375092675429,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.042715509737184805,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 77,
+      "train_loss": {
+        "mean": 0.04011981163346513,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04479651825719101,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 78,
+      "train_loss": {
+        "mean": 0.043334985814778466,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04388536883648052,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 79,
+      "train_loss": {
+        "mean": 0.040494545520572085,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04787292036783788,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 80,
+      "train_loss": {
+        "mean": 0.0387552393327766,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04172667720174605,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 81,
+      "train_loss": {
+        "mean": 0.03755939453613228,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.042018361963736,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 82,
+      "train_loss": {
+        "mean": 0.037393377234044366,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04195652102546175,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 83,
+      "train_loss": {
+        "mean": 0.03718576532028105,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04217427272378474,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 84,
+      "train_loss": {
+        "mean": 0.037106942930010316,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04196017825903819,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 85,
+      "train_loss": {
+        "mean": 0.03625495524216754,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04352041801452175,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 86,
+      "train_loss": {
+        "mean": 0.03789847974219921,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04626648198842078,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 87,
+      "train_loss": {
+        "mean": 0.03824384251007094,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04726863900358363,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 88,
+      "train_loss": {
+        "mean": 0.036621327194927986,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04059887966675352,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 89,
+      "train_loss": {
+        "mean": 0.036795379976859194,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.048199680735205495,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 90,
+      "train_loss": {
+        "mean": 0.03677905251497086,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.041317060284258786,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 91,
+      "train_loss": {
+        "mean": 0.039749788827812854,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.0580664461088735,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 92,
+      "train_loss": {
+        "mean": 0.03678385734151202,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.040641327469154845,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 93,
+      "train_loss": {
+        "mean": 0.03517937720757982,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04156881086528301,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 94,
+      "train_loss": {
+        "mean": 0.03635628323753753,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.040754118171311166,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 95,
+      "train_loss": {
+        "mean": 0.037291358727637246,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04124103800848473,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 96,
+      "train_loss": {
+        "mean": 0.037192976203376645,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04737820800826993,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 97,
+      "train_loss": {
+        "mean": 0.035242992000895486,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.044619917487220245,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 98,
+      "train_loss": {
+        "mean": 0.03646896603008678,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04025260771718598,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 99,
+      "train_loss": {
+        "mean": 0.035136421470472017,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04981938586332077,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 100,
+      "train_loss": {
+        "mean": 0.03592977790229348,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03919207949162454,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 101,
+      "train_loss": {
+        "mean": 0.034724500424957935,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03991799950541914,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 102,
+      "train_loss": {
+        "mean": 0.034565669430954044,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.042172440505305005,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 103,
+      "train_loss": {
+        "mean": 0.035288413292383095,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04287310148278872,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 104,
+      "train_loss": {
+        "mean": 0.03709728165812507,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.039735947301567986,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 105,
+      "train_loss": {
+        "mean": 0.03455831456403498,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.039395553685089416,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 106,
+      "train_loss": {
+        "mean": 0.03420248403778504,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.039347111146117365,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 107,
+      "train_loss": {
+        "mean": 0.032901336116239945,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.041968727420813354,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 108,
+      "train_loss": {
+        "mean": 0.03485791989154569,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.040240468415179,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 109,
+      "train_loss": {
+        "mean": 0.03411375780215356,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04774243194927541,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 110,
+      "train_loss": {
+        "mean": 0.03417627493383661,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03881141248021939,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 111,
+      "train_loss": {
+        "mean": 0.03319332180645878,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.039454953058283455,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 112,
+      "train_loss": {
+        "mean": 0.03242165959847002,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.038622507384234624,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 113,
+      "train_loss": {
+        "mean": 0.03583617031595206,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.038499495902264765,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 114,
+      "train_loss": {
+        "mean": 0.03337462221925212,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03814135634159857,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 115,
+      "train_loss": {
+        "mean": 0.032745750353330556,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04033968149229537,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 116,
+      "train_loss": {
+        "mean": 0.032033002646108026,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03805394118261892,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 117,
+      "train_loss": {
+        "mean": 0.03215618319451432,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.038419099328245304,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 118,
+      "train_loss": {
+        "mean": 0.032214460527874064,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.047432471406321196,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 119,
+      "train_loss": {
+        "mean": 0.0322277381086533,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04027006714612014,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 120,
+      "train_loss": {
+        "mean": 0.03232229745514817,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03940634165507879,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 121,
+      "train_loss": {
+        "mean": 0.03252302163430225,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03878575626327548,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 122,
+      "train_loss": {
+        "mean": 0.0358390350056883,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.041798771014509274,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 123,
+      "train_loss": {
+        "mean": 0.03332743882863412,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04373964789417363,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 124,
+      "train_loss": {
+        "mean": 0.03236033216075736,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03819128763190536,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 125,
+      "train_loss": {
+        "mean": 0.03221721638275507,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03988240974818089,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 126,
+      "train_loss": {
+        "mean": 0.03315100882236441,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.041277289136435635,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 127,
+      "train_loss": {
+        "mean": 0.03221560666077546,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.038807443523591806,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 128,
+      "train_loss": {
+        "mean": 0.034257978892182454,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04022628298332525,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 129,
+      "train_loss": {
+        "mean": 0.030744045508581733,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03717685477273871,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 130,
+      "train_loss": {
+        "mean": 0.030785909877233286,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04101302962317023,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 131,
+      "train_loss": {
+        "mean": 0.03447992200427283,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03964528800038866,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 132,
+      "train_loss": {
+        "mean": 0.03216665516687432,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04080033797510835,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 133,
+      "train_loss": {
+        "mean": 0.03125726662361396,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03899511813770893,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 134,
+      "train_loss": {
+        "mean": 0.03159443473428691,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.036953806576225184,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 135,
+      "train_loss": {
+        "mean": 0.031171840821132408,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03858540801865648,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 136,
+      "train_loss": {
+        "mean": 0.032730190399331276,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04811172826114551,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 137,
+      "train_loss": {
+        "mean": 0.03215337997919899,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.040114772681349005,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 138,
+      "train_loss": {
+        "mean": 0.029766812981402133,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03778118978175082,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 139,
+      "train_loss": {
+        "mean": 0.029831473454012238,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.036061379882369855,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 140,
+      "train_loss": {
+        "mean": 0.03029839172947685,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03778176852205927,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 141,
+      "train_loss": {
+        "mean": 0.029513324740920478,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.039048653385320375,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 142,
+      "train_loss": {
+        "mean": 0.030607233984282785,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.037485632203346074,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 143,
+      "train_loss": {
+        "mean": 0.02948181804568472,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04021157439364943,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 144,
+      "train_loss": {
+        "mean": 0.029690235556895046,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.038966427282538525,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 145,
+      "train_loss": {
+        "mean": 0.031917802232142044,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.0439100318985392,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 146,
+      "train_loss": {
+        "mean": 0.03181876791087373,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.038883641011031096,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 147,
+      "train_loss": {
+        "mean": 0.029708999157224338,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.038007898215753164,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 148,
+      "train_loss": {
+        "mean": 0.029128266924996423,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.037323589941789935,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 149,
+      "train_loss": {
+        "mean": 0.029880011429047806,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.038646135003876314,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 150,
+      "train_loss": {
+        "mean": 0.031139631507447738,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04065118853724742,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 151,
+      "train_loss": {
+        "mean": 0.02893396842686592,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04155047120165455,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 152,
+      "train_loss": {
+        "mean": 0.029165894522213992,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03720047761881074,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 153,
+      "train_loss": {
+        "mean": 0.02895979820521807,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03786452389156172,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 154,
+      "train_loss": {
+        "mean": 0.029125755628918296,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03950985383848811,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 155,
+      "train_loss": {
+        "mean": 0.028672798209346984,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.037109922949773395,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 156,
+      "train_loss": {
+        "mean": 0.029670897053083282,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.037411214188318845,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 157,
+      "train_loss": {
+        "mean": 0.028812367782108494,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03679378376566162,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 158,
+      "train_loss": {
+        "mean": 0.028357591155192582,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03888973268312077,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 159,
+      "train_loss": {
+        "mean": 0.028394421979497396,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03743549298177394,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 160,
+      "train_loss": {
+        "mean": 0.02826663138012638,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03852473928600319,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 161,
+      "train_loss": {
+        "mean": 0.027605610403877486,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.036010835295499755,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 162,
+      "train_loss": {
+        "mean": 0.027980536317634846,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03743535547293434,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 163,
+      "train_loss": {
+        "mean": 0.02901982022469021,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03812261587427568,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 164,
+      "train_loss": {
+        "mean": 0.0277519217159019,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.036084723136452744,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 165,
+      "train_loss": {
+        "mean": 0.029571009143932004,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.036741860607682274,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 166,
+      "train_loss": {
+        "mean": 0.027761540880713604,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04016488330770833,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 167,
+      "train_loss": {
+        "mean": 0.027334892007115016,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.037676876015787904,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 168,
+      "train_loss": {
+        "mean": 0.028625747921089798,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.037068209849124734,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 169,
+      "train_loss": {
+        "mean": 0.02763167216253845,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03718163684357044,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 170,
+      "train_loss": {
+        "mean": 0.02927589390264753,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03685364516668541,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 171,
+      "train_loss": {
+        "mean": 0.02935238844242885,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03910077876476355,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 172,
+      "train_loss": {
+        "mean": 0.02642626575243707,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03668378991038762,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 173,
+      "train_loss": {
+        "mean": 0.027063059237450116,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.037336663334060084,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 174,
+      "train_loss": {
+        "mean": 0.028432956374486038,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04173116722136967,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 175,
+      "train_loss": {
+        "mean": 0.027573554650797808,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03683555550064689,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 176,
+      "train_loss": {
+        "mean": 0.026693110578143418,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03705872559501219,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 177,
+      "train_loss": {
+        "mean": 0.026708595999559114,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03777976049471271,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 178,
+      "train_loss": {
+        "mean": 0.02747685622974866,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03606861636389134,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 179,
+      "train_loss": {
+        "mean": 0.026796002111818484,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03635054986664029,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 180,
+      "train_loss": {
+        "mean": 0.026909234119966742,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03680250296701294,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 181,
+      "train_loss": {
+        "mean": 0.02624617665784882,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03615361015406228,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 182,
+      "train_loss": {
+        "mean": 0.02766853509815291,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04149998126334922,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 183,
+      "train_loss": {
+        "mean": 0.028829035607434148,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03747848503811415,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 184,
+      "train_loss": {
+        "mean": 0.027456880986099084,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03625896695625874,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 185,
+      "train_loss": {
+        "mean": 0.027481013205342204,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.041390816303648686,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 186,
+      "train_loss": {
+        "mean": 0.027820685613384955,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.0353353301776472,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 187,
+      "train_loss": {
+        "mean": 0.025982294928744414,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.0380742028378701,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 188,
+      "train_loss": {
+        "mean": 0.02640861492082727,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04385728732040224,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 189,
+      "train_loss": {
+        "mean": 0.026757952215296837,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.036051550630566684,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 190,
+      "train_loss": {
+        "mean": 0.028526380692785982,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.039070142233210016,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 191,
+      "train_loss": {
+        "mean": 0.026162212319583045,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.04199484737864299,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 192,
+      "train_loss": {
+        "mean": 0.027638831160219212,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03551048630429793,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 193,
+      "train_loss": {
+        "mean": 0.025493342131935104,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03628736865843914,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 194,
+      "train_loss": {
+        "mean": 0.026103660522499014,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03918960821027904,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 195,
+      "train_loss": {
+        "mean": 0.033153550403053074,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03820688903562782,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 196,
+      "train_loss": {
+        "mean": 0.02722189209249832,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03893200605183609,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 197,
+      "train_loss": {
+        "mean": 0.025582222020583457,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03626108628979256,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 198,
+      "train_loss": {
+        "mean": 0.027175895965782047,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.040517652564963626,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 199,
+      "train_loss": {
+        "mean": 0.026303188388372447,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.039108752974475074,
+        "sample_sd": null,
+        "n": 1
+      }
+    },
+    {
+      "epoch": 200,
+      "train_loss": {
+        "mean": 0.027685637179279254,
+        "sample_sd": null,
+        "n": 1
+      },
+      "validation_loss": {
+        "mean": 0.03503070436880108,
+        "sample_sd": null,
+        "n": 1
+      }
+    }
+  ],
+  "bc_learning_plot": "bc_learning_curves.png",
+  "bc_selected_epochs": {
+    "0": 200
+  },
+  "bc_history_sources": [
+    {
+      "seed": 0,
+      "path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_seed0\\bc\\bc_metrics.json",
+      "sha256": "d078ca0bfe4a2ca461d6612474bf00b12e9307284bfb1e8a472d4ce4bf32a1a1"
+    }
+  ],
+  "limitations": [
+    "Only 3 training seeds provide limited evidence about training variability.",
+    "Across-seed SD is not an episode-level confidence interval or SEM.",
+    "Placement times are conditional on successful episodes.",
+    "Validation-selected checkpoints can occur at different training steps.",
+    "The SAC seeds share one BC history; no across-run BC SD is estimated.",
+    "BC curves measure imitation loss, not placement success. Training loss averages batches during the epoch; validation loss uses the end-of-epoch actor."
+  ],
+  "shared_bc": {
+    "schema_version": 2,
+    "policy": {
+      "num_timesteps": 0,
+      "gradient_updates": 0,
+      "training_seed": 0,
+      "origin": "bc_warmstart",
+      "source": {
+        "model_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_seed0\\bc\\model.zip",
+        "model_sha256": "9948083198f7b73aff7c92ca645471e1a72e137edbe705d2c34e280d9d5a499f",
+        "normalization_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_seed0\\bc\\vec_normalize.pkl",
+        "normalization_sha256": "afc0c211b25efd14e92c1e30c9b13334a488ddd1ca4164d691d9167a3622c2a5"
+      }
+    },
+    "num_episodes": 50,
+    "start_seed": 810000,
+    "deterministic": true,
+    "success_definition": "task success without finger grasp for at least 5 final steps",
+    "success_count": 50,
+    "success_rate": 1.0,
+    "mean_return": 115.65130372398569,
+    "success_rate_wilson_95": [
+      0.9286524008666414,
+      1.0
+    ],
+    "mean_placement_seconds_successes_only": 7.06,
+    "timing_definition": "start of the final uninterrupted success-without-grasp streak, simulation seconds",
+    "failure_phase_definition": "heuristic unmet physical milestone, not an identified causal failure",
+    "lift_threshold_m": 0.05,
+    "failure_counts": {},
+    "trace_definition": "one post-action state per row; row 0 is environment step 1",
+    "episodes": [
+      {
+        "seed": 810000,
+        "return": 114.43072545005685,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 40,
+        "first_lift_step": 48,
+        "first_over_bin_step": 97,
+        "first_contact_loss_step": 133,
+        "first_released_in_bin_step": 133,
+        "first_stable_placement_step": 140,
+        "final_stable_placement_step": 140,
+        "placement_seconds": 7.0,
+        "final_stable_steps": 61,
+        "max_lift_height_m": 0.16190707683563232,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.2123376429080963,
+          0.41409140825271606,
+          0.8600525259971619
+        ],
+        "final_eef_distance_m": 0.1795635672509543,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810000.npz"
+      },
+      {
+        "seed": 810001,
+        "return": 127.17768247153657,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 31,
+        "first_lift_step": 41,
+        "first_over_bin_step": 83,
+        "first_contact_loss_step": 120,
+        "first_released_in_bin_step": 120,
+        "first_stable_placement_step": 127,
+        "final_stable_placement_step": 127,
+        "placement_seconds": 6.35,
+        "final_stable_steps": 74,
+        "max_lift_height_m": 0.16588950157165527,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21065564453601837,
+          0.40926969051361084,
+          0.8600587248802185
+        ],
+        "final_eef_distance_m": 0.1812473428609568,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810001.npz"
+      },
+      {
+        "seed": 810002,
+        "return": 106.2964442636603,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 42,
+        "first_lift_step": 48,
+        "first_over_bin_step": 111,
+        "first_contact_loss_step": 146,
+        "first_released_in_bin_step": 146,
+        "first_stable_placement_step": 153,
+        "final_stable_placement_step": 153,
+        "placement_seconds": 7.65,
+        "final_stable_steps": 48,
+        "max_lift_height_m": 0.16652727127075195,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.20864327251911163,
+          0.4186505675315857,
+          0.8600560426712036
+        ],
+        "final_eef_distance_m": 0.17973564484101182,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810002.npz"
+      },
+      {
+        "seed": 810003,
+        "return": 124.1068878659188,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 36,
+        "first_lift_step": 44,
+        "first_over_bin_step": 84,
+        "first_contact_loss_step": 120,
+        "first_released_in_bin_step": 120,
+        "first_stable_placement_step": 127,
+        "final_stable_placement_step": 127,
+        "placement_seconds": 6.35,
+        "final_stable_steps": 74,
+        "max_lift_height_m": 0.16499388217926025,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21148449182510376,
+          0.4112575650215149,
+          0.860047459602356
+        ],
+        "final_eef_distance_m": 0.1805626321890269,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810003.npz"
+      },
+      {
+        "seed": 810004,
+        "return": 102.20263837189331,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 44,
+        "first_lift_step": 50,
+        "first_over_bin_step": 115,
+        "first_contact_loss_step": 152,
+        "first_released_in_bin_step": 152,
+        "first_stable_placement_step": 160,
+        "final_stable_placement_step": 160,
+        "placement_seconds": 8.0,
+        "final_stable_steps": 41,
+        "max_lift_height_m": 0.16682517528533936,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21208682656288147,
+          0.4185076653957367,
+          0.8600543141365051
+        ],
+        "final_eef_distance_m": 0.17946433678727794,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810004.npz"
+      },
+      {
+        "seed": 810005,
+        "return": 119.00058027564104,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 33,
+        "first_lift_step": 44,
+        "first_over_bin_step": 95,
+        "first_contact_loss_step": 132,
+        "first_released_in_bin_step": 132,
+        "first_stable_placement_step": 139,
+        "final_stable_placement_step": 139,
+        "placement_seconds": 6.95,
+        "final_stable_steps": 62,
+        "max_lift_height_m": 0.16606640815734863,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21222755312919617,
+          0.41341787576675415,
+          0.860058069229126
+        ],
+        "final_eef_distance_m": 0.1796431636818449,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810005.npz"
+      },
+      {
+        "seed": 810006,
+        "return": 107.2660442251908,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 41,
+        "first_lift_step": 50,
+        "first_over_bin_step": 109,
+        "first_contact_loss_step": 145,
+        "first_released_in_bin_step": 145,
+        "first_stable_placement_step": 152,
+        "final_stable_placement_step": 152,
+        "placement_seconds": 7.6,
+        "final_stable_steps": 49,
+        "max_lift_height_m": 0.16399574279785156,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.214120015501976,
+          0.41980642080307007,
+          0.860044538974762
+        ],
+        "final_eef_distance_m": 0.17859434617912973,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810006.npz"
+      },
+      {
+        "seed": 810007,
+        "return": 115.68206406683105,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 37,
+        "first_lift_step": 46,
+        "first_over_bin_step": 97,
+        "first_contact_loss_step": 134,
+        "first_released_in_bin_step": 134,
+        "first_stable_placement_step": 141,
+        "final_stable_placement_step": 141,
+        "placement_seconds": 7.05,
+        "final_stable_steps": 60,
+        "max_lift_height_m": 0.16389238834381104,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.2132280468940735,
+          0.41526269912719727,
+          0.8600454330444336
+        ],
+        "final_eef_distance_m": 0.17890244136146052,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810007.npz"
+      },
+      {
+        "seed": 810008,
+        "return": 118.03731192343187,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 39,
+        "first_lift_step": 49,
+        "first_over_bin_step": 91,
+        "first_contact_loss_step": 128,
+        "first_released_in_bin_step": 128,
+        "first_stable_placement_step": 134,
+        "final_stable_placement_step": 134,
+        "placement_seconds": 6.7,
+        "final_stable_steps": 67,
+        "max_lift_height_m": 0.1632016897201538,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21192941069602966,
+          0.41016510128974915,
+          0.8600478768348694
+        ],
+        "final_eef_distance_m": 0.1802073882014582,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810008.npz"
+      },
+      {
+        "seed": 810009,
+        "return": 108.30955159457353,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 40,
+        "first_lift_step": 47,
+        "first_over_bin_step": 108,
+        "first_contact_loss_step": 144,
+        "first_released_in_bin_step": 144,
+        "first_stable_placement_step": 151,
+        "final_stable_placement_step": 151,
+        "placement_seconds": 7.55,
+        "final_stable_steps": 50,
+        "max_lift_height_m": 0.16367435455322266,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.2125011831521988,
+          0.4215447008609772,
+          0.8600557446479797
+        ],
+        "final_eef_distance_m": 0.17917091202468477,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810009.npz"
+      },
+      {
+        "seed": 810010,
+        "return": 122.48350929625516,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 31,
+        "first_lift_step": 39,
+        "first_over_bin_step": 87,
+        "first_contact_loss_step": 128,
+        "first_released_in_bin_step": 128,
+        "first_stable_placement_step": 138,
+        "final_stable_placement_step": 138,
+        "placement_seconds": 6.9,
+        "final_stable_steps": 63,
+        "max_lift_height_m": 0.16846418380737305,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.1708177626132965,
+          0.40066757798194885,
+          0.843708872795105
+        ],
+        "final_eef_distance_m": 0.06329499346998438,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810010.npz"
+      },
+      {
+        "seed": 810011,
+        "return": 104.36853364984643,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 42,
+        "first_lift_step": 51,
+        "first_over_bin_step": 109,
+        "first_contact_loss_step": 153,
+        "first_released_in_bin_step": 153,
+        "first_stable_placement_step": 160,
+        "final_stable_placement_step": 160,
+        "placement_seconds": 8.0,
+        "final_stable_steps": 41,
+        "max_lift_height_m": 0.1665130853652954,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21487340331077576,
+          0.4157915711402893,
+          0.8600561618804932
+        ],
+        "final_eef_distance_m": 0.17567141304817735,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810011.npz"
+      },
+      {
+        "seed": 810012,
+        "return": 103.84085656781869,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 42,
+        "first_lift_step": 50,
+        "first_over_bin_step": 111,
+        "first_contact_loss_step": 153,
+        "first_released_in_bin_step": 153,
+        "first_stable_placement_step": 160,
+        "final_stable_placement_step": 160,
+        "placement_seconds": 8.0,
+        "final_stable_steps": 41,
+        "max_lift_height_m": 0.16600334644317627,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21290677785873413,
+          0.41019394993782043,
+          0.8600466251373291
+        ],
+        "final_eef_distance_m": 0.1768562283269131,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810012.npz"
+      },
+      {
+        "seed": 810013,
+        "return": 103.27398208618321,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 43,
+        "first_lift_step": 50,
+        "first_over_bin_step": 115,
+        "first_contact_loss_step": 151,
+        "first_released_in_bin_step": 151,
+        "first_stable_placement_step": 158,
+        "final_stable_placement_step": 158,
+        "placement_seconds": 7.9,
+        "final_stable_steps": 43,
+        "max_lift_height_m": 0.16415762901306152,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.20973138511180878,
+          0.4183063507080078,
+          0.8600517511367798
+        ],
+        "final_eef_distance_m": 0.17982272887221568,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810013.npz"
+      },
+      {
+        "seed": 810014,
+        "return": 115.27602463458973,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 38,
+        "first_lift_step": 46,
+        "first_over_bin_step": 97,
+        "first_contact_loss_step": 134,
+        "first_released_in_bin_step": 134,
+        "first_stable_placement_step": 141,
+        "final_stable_placement_step": 141,
+        "placement_seconds": 7.05,
+        "final_stable_steps": 60,
+        "max_lift_height_m": 0.16308224201202393,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21318544447422028,
+          0.4177057147026062,
+          0.8600494861602783
+        ],
+        "final_eef_distance_m": 0.17878433497158389,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810014.npz"
+      },
+      {
+        "seed": 810015,
+        "return": 128.83802928871228,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 32,
+        "first_lift_step": 41,
+        "first_over_bin_step": 79,
+        "first_contact_loss_step": 116,
+        "first_released_in_bin_step": 116,
+        "first_stable_placement_step": 123,
+        "final_stable_placement_step": 123,
+        "placement_seconds": 6.15,
+        "final_stable_steps": 78,
+        "max_lift_height_m": 0.16507065296173096,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21055291593074799,
+          0.40911945700645447,
+          0.860054075717926
+        ],
+        "final_eef_distance_m": 0.18124949220891398,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810015.npz"
+      },
+      {
+        "seed": 810016,
+        "return": 127.98994138606375,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 30,
+        "first_lift_step": 39,
+        "first_over_bin_step": 87,
+        "first_contact_loss_step": 116,
+        "first_released_in_bin_step": 116,
+        "first_stable_placement_step": 123,
+        "final_stable_placement_step": 123,
+        "placement_seconds": 6.15,
+        "final_stable_steps": 78,
+        "max_lift_height_m": 0.1652449369430542,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.20646162331104279,
+          0.4046906530857086,
+          0.8600479960441589
+        ],
+        "final_eef_distance_m": 0.18490696399085826,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810016.npz"
+      },
+      {
+        "seed": 810017,
+        "return": 120.87538492480773,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 33,
+        "first_lift_step": 41,
+        "first_over_bin_step": 92,
+        "first_contact_loss_step": 129,
+        "first_released_in_bin_step": 129,
+        "first_stable_placement_step": 136,
+        "final_stable_placement_step": 136,
+        "placement_seconds": 6.8,
+        "final_stable_steps": 65,
+        "max_lift_height_m": 0.1662907600402832,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21446049213409424,
+          0.4160154163837433,
+          0.8600536584854126
+        ],
+        "final_eef_distance_m": 0.17785824506670692,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810017.npz"
+      },
+      {
+        "seed": 810018,
+        "return": 122.42571605832795,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 32,
+        "first_lift_step": 40,
+        "first_over_bin_step": 90,
+        "first_contact_loss_step": 128,
+        "first_released_in_bin_step": 128,
+        "first_stable_placement_step": 135,
+        "final_stable_placement_step": 135,
+        "placement_seconds": 6.75,
+        "final_stable_steps": 66,
+        "max_lift_height_m": 0.16646325588226318,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.2138054519891739,
+          0.41508200764656067,
+          0.8600426316261292
+        ],
+        "final_eef_distance_m": 0.17861930877893603,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810018.npz"
+      },
+      {
+        "seed": 810019,
+        "return": 118.21218025523518,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 40,
+        "first_lift_step": 49,
+        "first_over_bin_step": 91,
+        "first_contact_loss_step": 126,
+        "first_released_in_bin_step": 126,
+        "first_stable_placement_step": 133,
+        "final_stable_placement_step": 133,
+        "placement_seconds": 6.65,
+        "final_stable_steps": 68,
+        "max_lift_height_m": 0.1630387306213379,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21182924509048462,
+          0.40907543897628784,
+          0.8600503206253052
+        ],
+        "final_eef_distance_m": 0.1805848935483251,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810019.npz"
+      },
+      {
+        "seed": 810020,
+        "return": 104.51198646428641,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 43,
+        "first_lift_step": 49,
+        "first_over_bin_step": 112,
+        "first_contact_loss_step": 148,
+        "first_released_in_bin_step": 148,
+        "first_stable_placement_step": 156,
+        "final_stable_placement_step": 156,
+        "placement_seconds": 7.8,
+        "final_stable_steps": 45,
+        "max_lift_height_m": 0.16696274280548096,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.2096930742263794,
+          0.4238675832748413,
+          0.8600559830665588
+        ],
+        "final_eef_distance_m": 0.18430814040084162,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810020.npz"
+      },
+      {
+        "seed": 810021,
+        "return": 114.99172674657379,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 36,
+        "first_lift_step": 48,
+        "first_over_bin_step": 103,
+        "first_contact_loss_step": 131,
+        "first_released_in_bin_step": 131,
+        "first_stable_placement_step": 140,
+        "final_stable_placement_step": 140,
+        "placement_seconds": 7.0,
+        "final_stable_steps": 61,
+        "max_lift_height_m": 0.16755282878875732,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.2083180695772171,
+          0.4092702567577362,
+          0.860053300857544
+        ],
+        "final_eef_distance_m": 0.18213541927911214,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810021.npz"
+      },
+      {
+        "seed": 810022,
+        "return": 106.03326407388111,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 41,
+        "first_lift_step": 48,
+        "first_over_bin_step": 111,
+        "first_contact_loss_step": 147,
+        "first_released_in_bin_step": 147,
+        "first_stable_placement_step": 155,
+        "final_stable_placement_step": 155,
+        "placement_seconds": 7.75,
+        "final_stable_steps": 46,
+        "max_lift_height_m": 0.16590404510498047,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.2118777185678482,
+          0.4157392978668213,
+          0.8600482940673828
+        ],
+        "final_eef_distance_m": 0.1799270675380469,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810022.npz"
+      },
+      {
+        "seed": 810023,
+        "return": 116.94682172443939,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 37,
+        "first_lift_step": 46,
+        "first_over_bin_step": 95,
+        "first_contact_loss_step": 131,
+        "first_released_in_bin_step": 131,
+        "first_stable_placement_step": 138,
+        "final_stable_placement_step": 138,
+        "placement_seconds": 6.9,
+        "final_stable_steps": 63,
+        "max_lift_height_m": 0.1634131669998169,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21001645922660828,
+          0.4083155691623688,
+          0.8600485920906067
+        ],
+        "final_eef_distance_m": 0.18124055717461873,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810023.npz"
+      },
+      {
+        "seed": 810024,
+        "return": 117.93781788145199,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 38,
+        "first_lift_step": 46,
+        "first_over_bin_step": 92,
+        "first_contact_loss_step": 129,
+        "first_released_in_bin_step": 129,
+        "first_stable_placement_step": 136,
+        "final_stable_placement_step": 136,
+        "placement_seconds": 6.8,
+        "final_stable_steps": 65,
+        "max_lift_height_m": 0.16399025917053223,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21271109580993652,
+          0.41363009810447693,
+          0.8600529432296753
+        ],
+        "final_eef_distance_m": 0.17940677006314829,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810024.npz"
+      },
+      {
+        "seed": 810025,
+        "return": 118.93867690405267,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 33,
+        "first_lift_step": 42,
+        "first_over_bin_step": 94,
+        "first_contact_loss_step": 134,
+        "first_released_in_bin_step": 134,
+        "first_stable_placement_step": 141,
+        "final_stable_placement_step": 141,
+        "placement_seconds": 7.05,
+        "final_stable_steps": 60,
+        "max_lift_height_m": 0.16638576984405518,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21512547135353088,
+          0.4134105145931244,
+          0.8600507974624634
+        ],
+        "final_eef_distance_m": 0.17772957234420453,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810025.npz"
+      },
+      {
+        "seed": 810026,
+        "return": 125.6396188693298,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 32,
+        "first_lift_step": 40,
+        "first_over_bin_step": 82,
+        "first_contact_loss_step": 123,
+        "first_released_in_bin_step": 123,
+        "first_stable_placement_step": 131,
+        "final_stable_placement_step": 131,
+        "placement_seconds": 6.55,
+        "final_stable_steps": 70,
+        "max_lift_height_m": 0.16475093364715576,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21052034199237823,
+          0.4098668098449707,
+          0.8600460886955261
+        ],
+        "final_eef_distance_m": 0.18014186957685388,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810026.npz"
+      },
+      {
+        "seed": 810027,
+        "return": 123.39804511894607,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 32,
+        "first_lift_step": 40,
+        "first_over_bin_step": 90,
+        "first_contact_loss_step": 125,
+        "first_released_in_bin_step": 125,
+        "first_stable_placement_step": 132,
+        "final_stable_placement_step": 132,
+        "placement_seconds": 6.6,
+        "final_stable_steps": 69,
+        "max_lift_height_m": 0.16567254066467285,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21067313849925995,
+          0.41067180037498474,
+          0.8600536584854126
+        ],
+        "final_eef_distance_m": 0.18098056111135466,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810027.npz"
+      },
+      {
+        "seed": 810028,
+        "return": 131.75169782864197,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 28,
+        "first_lift_step": 36,
+        "first_over_bin_step": 77,
+        "first_contact_loss_step": 116,
+        "first_released_in_bin_step": 116,
+        "first_stable_placement_step": 123,
+        "final_stable_placement_step": 123,
+        "placement_seconds": 6.15,
+        "final_stable_steps": 78,
+        "max_lift_height_m": 0.1661771535873413,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21376538276672363,
+          0.41554784774780273,
+          0.860055685043335
+        ],
+        "final_eef_distance_m": 0.1785151705734216,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810028.npz"
+      },
+      {
+        "seed": 810029,
+        "return": 105.72685277407362,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 43,
+        "first_lift_step": 51,
+        "first_over_bin_step": 114,
+        "first_contact_loss_step": 143,
+        "first_released_in_bin_step": 143,
+        "first_stable_placement_step": 150,
+        "final_stable_placement_step": 150,
+        "placement_seconds": 7.5,
+        "final_stable_steps": 51,
+        "max_lift_height_m": 0.16530346870422363,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.20419910550117493,
+          0.39756548404693604,
+          0.8600480556488037
+        ],
+        "final_eef_distance_m": 0.1863629883146945,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810029.npz"
+      },
+      {
+        "seed": 810030,
+        "return": 108.2218697526962,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 39,
+        "first_lift_step": 48,
+        "first_over_bin_step": 106,
+        "first_contact_loss_step": 147,
+        "first_released_in_bin_step": 147,
+        "first_stable_placement_step": 154,
+        "final_stable_placement_step": 154,
+        "placement_seconds": 7.7,
+        "final_stable_steps": 47,
+        "max_lift_height_m": 0.16585278511047363,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21259061992168427,
+          0.4075084924697876,
+          0.8600495457649231
+        ],
+        "final_eef_distance_m": 0.17833116604714688,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810030.npz"
+      },
+      {
+        "seed": 810031,
+        "return": 116.39506698914909,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 37,
+        "first_lift_step": 46,
+        "first_over_bin_step": 95,
+        "first_contact_loss_step": 133,
+        "first_released_in_bin_step": 133,
+        "first_stable_placement_step": 141,
+        "final_stable_placement_step": 141,
+        "placement_seconds": 7.05,
+        "final_stable_steps": 60,
+        "max_lift_height_m": 0.16329240798950195,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21150170266628265,
+          0.41138699650764465,
+          0.8600459098815918
+        ],
+        "final_eef_distance_m": 0.17896526010822006,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810031.npz"
+      },
+      {
+        "seed": 810032,
+        "return": 106.93658789834652,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 40,
+        "first_lift_step": 48,
+        "first_over_bin_step": 105,
+        "first_contact_loss_step": 147,
+        "first_released_in_bin_step": 147,
+        "first_stable_placement_step": 157,
+        "final_stable_placement_step": 157,
+        "placement_seconds": 7.85,
+        "final_stable_steps": 44,
+        "max_lift_height_m": 0.16431868076324463,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.17491768300533295,
+          0.3923169672489166,
+          0.8438011407852173
+        ],
+        "final_eef_distance_m": 0.11773866336696746,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810032.npz"
+      },
+      {
+        "seed": 810033,
+        "return": 111.26762405256162,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 37,
+        "first_lift_step": 48,
+        "first_over_bin_step": 102,
+        "first_contact_loss_step": 144,
+        "first_released_in_bin_step": 144,
+        "first_stable_placement_step": 151,
+        "final_stable_placement_step": 151,
+        "placement_seconds": 7.55,
+        "final_stable_steps": 50,
+        "max_lift_height_m": 0.1659921407699585,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21655090153217316,
+          0.4131767749786377,
+          0.860055148601532
+        ],
+        "final_eef_distance_m": 0.17606528253595335,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810033.npz"
+      },
+      {
+        "seed": 810034,
+        "return": 124.33533162234298,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 36,
+        "first_lift_step": 44,
+        "first_over_bin_step": 83,
+        "first_contact_loss_step": 120,
+        "first_released_in_bin_step": 120,
+        "first_stable_placement_step": 127,
+        "final_stable_placement_step": 127,
+        "placement_seconds": 6.35,
+        "final_stable_steps": 74,
+        "max_lift_height_m": 0.1647963523864746,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.2128848135471344,
+          0.4136316478252411,
+          0.860053300857544
+        ],
+        "final_eef_distance_m": 0.1795099646165347,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810034.npz"
+      },
+      {
+        "seed": 810035,
+        "return": 104.58093157809031,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 43,
+        "first_lift_step": 50,
+        "first_over_bin_step": 111,
+        "first_contact_loss_step": 150,
+        "first_released_in_bin_step": 150,
+        "first_stable_placement_step": 157,
+        "final_stable_placement_step": 157,
+        "placement_seconds": 7.85,
+        "final_stable_steps": 44,
+        "max_lift_height_m": 0.1659681797027588,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21150508522987366,
+          0.4140673279762268,
+          0.8600485324859619
+        ],
+        "final_eef_distance_m": 0.1801362881772654,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810035.npz"
+      },
+      {
+        "seed": 810036,
+        "return": 120.66463334870589,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 39,
+        "first_lift_step": 49,
+        "first_over_bin_step": 88,
+        "first_contact_loss_step": 121,
+        "first_released_in_bin_step": 121,
+        "first_stable_placement_step": 128,
+        "final_stable_placement_step": 128,
+        "placement_seconds": 6.4,
+        "final_stable_steps": 73,
+        "max_lift_height_m": 0.1633596420288086,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.2083326131105423,
+          0.40393689274787903,
+          0.8600578904151917
+        ],
+        "final_eef_distance_m": 0.18295949581119622,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810036.npz"
+      },
+      {
+        "seed": 810037,
+        "return": 116.86926098054609,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 40,
+        "first_lift_step": 48,
+        "first_over_bin_step": 94,
+        "first_contact_loss_step": 128,
+        "first_released_in_bin_step": 128,
+        "first_stable_placement_step": 135,
+        "final_stable_placement_step": 135,
+        "placement_seconds": 6.75,
+        "final_stable_steps": 66,
+        "max_lift_height_m": 0.16153931617736816,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21039415895938873,
+          0.40774473547935486,
+          0.8600594401359558
+        ],
+        "final_eef_distance_m": 0.1813541843354667,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810037.npz"
+      },
+      {
+        "seed": 810038,
+        "return": 116.49900450175008,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 40,
+        "first_lift_step": 47,
+        "first_over_bin_step": 94,
+        "first_contact_loss_step": 129,
+        "first_released_in_bin_step": 129,
+        "first_stable_placement_step": 136,
+        "final_stable_placement_step": 136,
+        "placement_seconds": 6.8,
+        "final_stable_steps": 65,
+        "max_lift_height_m": 0.16058170795440674,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21110358834266663,
+          0.40896761417388916,
+          0.8600547313690186
+        ],
+        "final_eef_distance_m": 0.18061488881577786,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810038.npz"
+      },
+      {
+        "seed": 810039,
+        "return": 116.19497948943705,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 38,
+        "first_lift_step": 46,
+        "first_over_bin_step": 96,
+        "first_contact_loss_step": 132,
+        "first_released_in_bin_step": 132,
+        "first_stable_placement_step": 139,
+        "final_stable_placement_step": 139,
+        "placement_seconds": 6.95,
+        "final_stable_steps": 62,
+        "max_lift_height_m": 0.16210854053497314,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21255500614643097,
+          0.4141791760921478,
+          0.8600509166717529
+        ],
+        "final_eef_distance_m": 0.17939086385031985,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810039.npz"
+      },
+      {
+        "seed": 810040,
+        "return": 104.03130926254194,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 43,
+        "first_lift_step": 51,
+        "first_over_bin_step": 112,
+        "first_contact_loss_step": 151,
+        "first_released_in_bin_step": 151,
+        "first_stable_placement_step": 158,
+        "final_stable_placement_step": 158,
+        "placement_seconds": 7.9,
+        "final_stable_steps": 43,
+        "max_lift_height_m": 0.1663457155227661,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21244420111179352,
+          0.41340529918670654,
+          0.8600583076477051
+        ],
+        "final_eef_distance_m": 0.17948415089514944,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810040.npz"
+      },
+      {
+        "seed": 810041,
+        "return": 119.00898176383285,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 37,
+        "first_lift_step": 46,
+        "first_over_bin_step": 90,
+        "first_contact_loss_step": 128,
+        "first_released_in_bin_step": 128,
+        "first_stable_placement_step": 136,
+        "final_stable_placement_step": 136,
+        "placement_seconds": 6.8,
+        "final_stable_steps": 65,
+        "max_lift_height_m": 0.1651846170425415,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21096278727054596,
+          0.4077511727809906,
+          0.8600522875785828
+        ],
+        "final_eef_distance_m": 0.180495598858386,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810041.npz"
+      },
+      {
+        "seed": 810042,
+        "return": 109.04709073889734,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 41,
+        "first_lift_step": 48,
+        "first_over_bin_step": 106,
+        "first_contact_loss_step": 142,
+        "first_released_in_bin_step": 142,
+        "first_stable_placement_step": 149,
+        "final_stable_placement_step": 149,
+        "placement_seconds": 7.45,
+        "final_stable_steps": 52,
+        "max_lift_height_m": 0.16316449642181396,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21189706027507782,
+          0.4219267666339874,
+          0.8600476980209351
+        ],
+        "final_eef_distance_m": 0.17922707128380794,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810042.npz"
+      },
+      {
+        "seed": 810043,
+        "return": 117.30645462541668,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 35,
+        "first_lift_step": 46,
+        "first_over_bin_step": 100,
+        "first_contact_loss_step": 129,
+        "first_released_in_bin_step": 129,
+        "first_stable_placement_step": 137,
+        "final_stable_placement_step": 137,
+        "placement_seconds": 6.85,
+        "final_stable_steps": 64,
+        "max_lift_height_m": 0.16370868682861328,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.2071843445301056,
+          0.40788018703460693,
+          0.8600491285324097
+        ],
+        "final_eef_distance_m": 0.1832395186739828,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810043.npz"
+      },
+      {
+        "seed": 810044,
+        "return": 101.92832464400081,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 43,
+        "first_lift_step": 50,
+        "first_over_bin_step": 113,
+        "first_contact_loss_step": 156,
+        "first_released_in_bin_step": 156,
+        "first_stable_placement_step": 164,
+        "final_stable_placement_step": 164,
+        "placement_seconds": 8.2,
+        "final_stable_steps": 37,
+        "max_lift_height_m": 0.1660301685333252,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21013692021369934,
+          0.4115775525569916,
+          0.8600456118583679
+        ],
+        "final_eef_distance_m": 0.1782168869868895,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810044.npz"
+      },
+      {
+        "seed": 810045,
+        "return": 132.9430043691225,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 27,
+        "first_lift_step": 35,
+        "first_over_bin_step": 76,
+        "first_contact_loss_step": 115,
+        "first_released_in_bin_step": 115,
+        "first_stable_placement_step": 122,
+        "final_stable_placement_step": 122,
+        "placement_seconds": 6.1,
+        "final_stable_steps": 79,
+        "max_lift_height_m": 0.1662660837173462,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.2118547558784485,
+          0.4112198054790497,
+          0.8600437045097351
+        ],
+        "final_eef_distance_m": 0.18036286983942096,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810045.npz"
+      },
+      {
+        "seed": 810046,
+        "return": 116.30369231933115,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 38,
+        "first_lift_step": 45,
+        "first_over_bin_step": 96,
+        "first_contact_loss_step": 132,
+        "first_released_in_bin_step": 132,
+        "first_stable_placement_step": 139,
+        "final_stable_placement_step": 139,
+        "placement_seconds": 6.95,
+        "final_stable_steps": 62,
+        "max_lift_height_m": 0.16167378425598145,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.2121170163154602,
+          0.41395315527915955,
+          0.8600594401359558
+        ],
+        "final_eef_distance_m": 0.17963242755012215,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810046.npz"
+      },
+      {
+        "seed": 810047,
+        "return": 124.80609252192954,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 33,
+        "first_lift_step": 41,
+        "first_over_bin_step": 91,
+        "first_contact_loss_step": 119,
+        "first_released_in_bin_step": 119,
+        "first_stable_placement_step": 124,
+        "final_stable_placement_step": 124,
+        "placement_seconds": 6.2,
+        "final_stable_steps": 77,
+        "max_lift_height_m": 0.17006587982177734,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.2547045052051544,
+          0.37325963377952576,
+          0.8436759114265442
+        ],
+        "final_eef_distance_m": 0.3210199056738161,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810047.npz"
+      },
+      {
+        "seed": 810048,
+        "return": 112.3153934071796,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 40,
+        "first_lift_step": 48,
+        "first_over_bin_step": 101,
+        "first_contact_loss_step": 137,
+        "first_released_in_bin_step": 137,
+        "first_stable_placement_step": 144,
+        "final_stable_placement_step": 144,
+        "placement_seconds": 7.2,
+        "final_stable_steps": 57,
+        "max_lift_height_m": 0.1615067720413208,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.21205753087997437,
+          0.41535475850105286,
+          0.8600525856018066
+        ],
+        "final_eef_distance_m": 0.17971018684564063,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810048.npz"
+      },
+      {
+        "seed": 810049,
+        "return": 126.938955291155,
+        "steps": 200,
+        "ever_grasped": true,
+        "success": true,
+        "failure_phase": null,
+        "first_grasp_step": 30,
+        "first_lift_step": 40,
+        "first_over_bin_step": 83,
+        "first_contact_loss_step": 121,
+        "first_released_in_bin_step": 121,
+        "first_stable_placement_step": 129,
+        "final_stable_placement_step": 129,
+        "placement_seconds": 6.45,
+        "final_stable_steps": 72,
+        "max_lift_height_m": 0.16702532768249512,
+        "final_grasped": false,
+        "final_in_bin": true,
+        "final_can_position": [
+          0.2129945456981659,
+          0.41377776861190796,
+          0.86005038022995
+        ],
+        "final_eef_distance_m": 0.179402555669443,
+        "trace_path": "C:\\Users\\anton\\Documents\\1Projects\\RoboButler-repro\\out\\repro_no_bc_anchor_seed0\\bc_held_out_traces\\seed_810049.npz"
+      }
+    ]
+  }
+}
