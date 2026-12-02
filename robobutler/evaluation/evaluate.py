@@ -22,6 +22,7 @@ with redirect_stderr(StringIO()):
 from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
+from robobutler._paths import PROJECT_ROOT
 from robobutler.evaluation.gif_recorder_callback import GifRecorderCallback
 from robobutler.env.panda_env_builder import PandaEnvBuilder
 
@@ -34,13 +35,8 @@ except ImportError:
     pass
 
 
-DEFAULT_MODEL_PATH = Path(
-    "phase1_artifacts/models/SAC_3_placing_fast_learning/SAC_3_model.zip"
-)
-DEFAULT_NORMALIZATION_PATH = Path(
-    "phase1_artifacts/models/SAC_3_placing_fast_learning/"
-    "SAC_3_normalization.pkl"
-)
+DEFAULT_MODEL_PATH = PROJECT_ROOT / "pretrained" / "bc_sac_seed3" / "model.zip"
+DEFAULT_NORMALIZATION_PATH = PROJECT_ROOT / "pretrained" / "bc_sac_seed3" / "vec_normalize.pkl"
 
 
 def parse_args():
@@ -92,8 +88,8 @@ def parse_args():
     parser.add_argument(
         "--seed",
         type=int,
-        default=10_000,
-        help="Evaluation seed (default: 10000).",
+        default=900_000,
+        help="Seed of the first episode (default: 900000, the first held-out start).",
     )
     parser.add_argument(
         "--stochastic",
@@ -127,7 +123,15 @@ def load_model_auto(model_path, env=None):
 
     if "tau" in data and "ent_coef" in data:
         logging.info("Detected algorithm: SAC")
-        return SAC.load(model_path, env=env)
+        # Pipeline models store their demonstration replay buffer, including an
+        # absolute demo path. Evaluation needs no buffer, so let SB3 build the
+        # default one with a single slot.
+        return SAC.load(
+            model_path,
+            env=env,
+            buffer_size=1,
+            custom_objects={"replay_buffer_class": None, "replay_buffer_kwargs": {}},
+        )
     if "clip_range" in data and "n_epochs" in data:
         logging.info("Detected algorithm: PPO")
         return PPO.load(model_path, env=env)
@@ -157,9 +161,10 @@ def evaluate(args):
     env.training = False
     # Report rewards in the original environment scale.
     env.norm_reward = False
-    env.seed(args.seed)
 
     model = load_model_auto(str(args.model_path), env=env)
+    # Loading reseeds the environment with the model's training seed.
+    env.seed(args.seed)
     gif_recorder = GifRecorderCallback() if args.generate_gif else None
     if gif_recorder is not None:
         gif_recorder.eval_env = env

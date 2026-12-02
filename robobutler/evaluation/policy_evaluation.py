@@ -256,7 +256,10 @@ def main():
     normalizer = VecNormalize.load(str(args.normalization_path), space_env)
     normalizer.training = False
     normalizer.norm_reward = False
-    model = SAC.load(str(args.model_path), device="cpu")
+    # The saved demonstration replay buffer points to the training machine's demos.
+    # Evaluation needs no buffer, so SB3 builds its default one with a single slot.
+    model = SAC.load(str(args.model_path), device="cpu", buffer_size=1,
+                     custom_objects={"replay_buffer_class": None, "replay_buffer_kwargs": {}})
     try:
         summary = evaluate_placements(
             model, normalizer, args.num_episodes, args.seed, args.metrics_path,
